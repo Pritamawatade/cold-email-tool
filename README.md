@@ -1,3 +1,397 @@
 # coldmail
 
-Personal cold-email tool for job applications (work in progress — full docs coming soon).
+A personal cold-email tool for job applications. Keep your contacts in one CSV/TSV file, one plain-text template per job type (MERN, AI, Python, …), and one resume per role. `coldmail` renders each email with the right name, company, role, location and resume attached, shows you everything in a terminal UI, and sends the whole batch through your Gmail account — carefully, with confirmation, pacing and a sent log so you never email the same person twice.
+
+![coldmail TUI](docs/screenshot.png)
+
+It is free, runs entirely on your machine, uses only the Python standard library plus [Textual](https://textual.textualize.io/) for the UI, and has no tracking pixels, no external services and no analytics.
+
+---
+
+## Features
+
+- **Contacts from CSV or TSV** — `email` and `role` are required; `name`, `company`, `location` and any extra columns are available in templates.
+- **One template per role** — plain-text emails with `{{placeholders}}` and `{{placeholder|fallback}}` defaults.
+- **Right resume per role** — mapped in the config, with an optional per-row `resume` override (single file or several separated by `;`).
+- **Preview everything first** — a two-pane TUI: contact queue on the left, fully rendered email (To, Subject, body, attachments) on the right.
+- **Dry run** — writes the exact messages that would be sent as `.eml` files in `outbox/`, touching neither SMTP nor the sent log. Open them in any mail client to check.
+- **Safe live sending**
+  - Live sending is **locked by default** (`dry_run = true` in the config) until you turn the lock off.
+  - Every batch requires confirmation; the live-send dialog defaults to **Cancel**, lists the recipients, sender, SMTP server and pacing, and reminds you emails cannot be unsent.
+  - Pacing between sends (default 20s) and a **Cancel** button that stops after the current step.
+  - **Sent log** (`sent_log.jsonl`) — addresses already emailed are skipped automatically, even if they reappear in the contacts file. Failed sends are logged and stay selected for retry.
+  - Per-recipient failures don't stop the batch; a login/connection failure stops it immediately with a clear message and leaves the rest selected.
+- **Validation** — `coldmail check` and the TUI flag unknown roles, missing resumes, broken templates, missing placeholders, invalid/duplicate emails and missing SMTP settings before anything is sent.
+- **CLI helpers** — `coldmail check`, `coldmail preview --index N` / `--email addr`.
+
+---
+
+## Requirements
+
+- Python **3.11+** and [uv](https://docs.astral.sh/uv/) (recommended; `pip` works too).
+- For **live** sending only: a **Gmail account with 2-Step Verification** and a **Google App Password**.
+- Dry runs, previews and `check` work offline with no account at all.
+
+---
+
+## Quick start
+
+Run these from the project folder:
+
+```bash
+# 1. Install dependencies into .venv (creates uv.lock on first run)
+uv sync
+
+# 2. Create your private files (all of these are gitignored)
+cp config.example.toml config.toml
+cp contacts.example.csv contacts.csv
+
+# 3. Put your resumes where config.toml expects them
+#    resumes/mern.pdf, resumes/ai.pdf, resumes/python.pdf
+
+# 4. Edit config.toml (your name, email, SMTP settings, roles)
+#    Edit contacts.csv (recipients)
+#    Edit templates/*.txt (your email wording)
+
+# 5. Validate everything and read the report
+uv run coldmail check
+
+# 6. Open the TUI
+uv run coldmail
+```
+
+`uv run coldmail` works from the folder containing `config.toml`. Elsewhere, point at it explicitly: `uv run coldmail --config /path/to/config.toml` (with `uv run --project /path/to/cold-email`), or install the command with `uv tool install --editable .` and then run `coldmail` from anywhere.
+
+If you prefer plain pip: `python -m venv .venv && . .venv/bin/activate && pip install -e . && coldmail check`.
+
+---
+
+## Setting up Gmail (for live sending)
+
+1. Enable **2-Step Verification** on your Google account: <https://myaccount.google.com/security>.
+2. Create an **App Password** at <https://myaccount.google.com/apppasswords> (choose "Mail" / "Other"). Google shows a 16-character password like `abcd efgh ijkl mnop`.
+3. Give it to coldmail — either as an environment variable (recommended):
+
+   ```bash
+   export COLDMAIL_SMTP_PASSWORD="abcd efgh ijkl mnop"
+   ```
+
+   or in `config.toml` (gitignored) under `[smtp]`:
+
+   ```toml
+   password = "abcd efgh ijkl mnop"
+   ```
+
+   The environment variable wins if both are set.
+
+4. Make sure `[smtp] username`, `[sender] email` and `[smtp] host/port/security` are correct. Defaults are already Gmail's: `smtp.gmail.com`, port `465`, `security = "ssl"`, username defaults to `[sender] email`.
+
+Your **normal Google password will not work** — that's what App Passwords are for. If login fails, coldmail tells you exactly this.
+
+> **Gmail limits:** a free Gmail account can send to roughly 500 recipients per day (Google Workspace about 2,000). Use the preview/dry run, keep batches modest, and send yourself a test first. Cold outreach from a brand-new Gmail account can be throttled or land in spam — see [Deliverability tips](#deliverability--safety-tips).
+
+---
+
+## Contacts file
+
+A CSV (or TSV/`.tab`, or semicolon-separated) file with a header row. Example (`contacts.example.csv`):
+
+```csv
+email,name,company,role,location
+hr@acme.example,Priya Sharma,Acme Corp,MERN,Bengaluru
+careers@nova.example,Rahul Verma,Nova Labs,AI,Remote
+hiring@bright.example,Meera Nair,"Bright, Inc.",Python Engineer,Pune
+```
+
+| Column | Required | Purpose |
+| --- | --- | --- |
+| `email` | ✅ | Recipient address. Must look like an email address. Duplicates (case-insensitive) after the first row are marked `duplicate` and skipped. |
+| `role` | ✅ | Selects the template and resume. Matched case-insensitively against `[roles.<key>]` and its `aliases`. Also available as `{{role}}` (rendered as written in the CSV). |
+| `name` | recommended | Used for `{{name}}`, the `To:` display name, and the dry-run file name. |
+| `company` | recommended | Used for `{{company}}`. |
+| `location` | recommended | Used for `{{location}}`. |
+| `resume` | optional | Overrides the role's resume list for this row. Relative to the config file's folder; separate multiple files with `;`, e.g. `resumes/mern.pdf; resumes/portfolio.pdf`. |
+| anything else | optional | Any other column (e.g. `job_link`, `job_title`, `source`) becomes a placeholder `{{column_name}}`. |
+
+Details:
+
+- Header names are normalised: lower-cased, spaces/hyphens → underscores (`Job Link` → `job_link`). A duplicate header column is ignored with a warning.
+- Fully blank rows are skipped; cells are trimmed. Extra columns in the header are fine even if no template uses them.
+- Rows with a missing/invalid email or empty role are shown as `error` rows in the TUI, but never block the other rows.
+- Files are read as UTF-8 (a BOM is fine). Quoted fields with commas and Unicode names work.
+
+---
+
+## Templates
+
+Templates live in `templates/` (location is configurable per role). A template is a UTF-8 text file:
+
+```text
+Subject: Application for {{role}} role at {{company|your company}}
+
+Hi {{name}},
+
+I'm {{sender_name}}, a full-stack developer working primarily with the MERN stack.
+I noticed the {{role}} opening at {{company|your company}} in {{location}} and would like to apply.
+
+I've attached my resume. I'd welcome a short conversation about how I can help
+{{company|your company}} ship faster.
+
+Best regards,
+{{sender_name}}
+{{sender_email}}
+{{sender_phone}}
+```
+
+Rules:
+
+- The **first non-empty line must be `Subject: ...`** (case-insensitive). Everything after it is the plain-text body. Plain text is intentional: it's what cold outreach should be.
+- **Placeholders:** `{{name}}`, `{{company}}`, `{{role}}`, `{{location}}`, any contact column, and sender fields:
+  - `{{sender_name}}` and `{{sender_email}}` from `[sender]`.
+  - Every other key in `[sender]` becomes `{{sender_<key>}}` (e.g. `phone` → `{{sender_phone}}`, `github` → `{{sender_github}}`).
+  - Keys are case-insensitive and spaces inside the braces are fine: `{{ Name }}`.
+- **Fallbacks:** `{{company|your company}}` uses the fallback when the value is missing *or* empty. `{{job_link|}}` is an explicit blank fallback. A fallback containing a comma or other characters is fine (it may not contain `{` or `}`).
+- **Missing value, no fallback:** if the column doesn't exist at all and isn't a sender field, the row is marked `error`; the template preflight also lists the missing column in the problem bar. If the column exists but this row's cell is empty, the placeholder renders as nothing and the preview shows a yellow warning.
+- **Header safety:** newlines in values are collapsed to spaces in the Subject and display names, so a stray newline in the CSV can't inject headers.
+- Sender placeholders only exist when the key is present and non-empty in `[sender]`; give them a fallback if they're optional.
+
+The repo ships with three ready-to-edit samples: `templates/mern.txt`, `templates/ai.txt`, `templates/python.txt`. Replace the wording with your own — keep it short, specific and honest.
+
+### Adding or renaming a role
+
+1. Create `templates/data.txt` (first line `Subject: ...`, placeholders in the body).
+2. Put the resume at `resumes/data.pdf`.
+3. Add a block to `config.toml`:
+
+   ```toml
+   [roles.data]
+   template = "templates/data.txt"
+   resumes = ["resumes/data.pdf"]
+   aliases = ["data engineer", "data analyst", "analytics"]
+   ```
+
+4. Use any of `data`, `Data`, `data engineer`, `Data Analyst` in the CSV's `role` column.
+
+Role names and aliases are case-insensitive; an alias used by two roles is reported as a config problem. Contacts with an unknown role are errors and list the configured roles.
+
+---
+
+## Configuration (`config.toml`)
+
+Copy `config.example.toml` → `config.toml` and edit. `config.toml` is gitignored. All relative paths are resolved against the folder containing `config.toml`.
+
+```toml
+[paths]
+contacts = "contacts.csv"       # CSV/TSV with one row per recipient
+sent_log = "sent_log.jsonl"     # append-only record of send attempts
+outbox = "outbox"               # dry-run .eml files are written here
+
+[smtp]
+host = "smtp.gmail.com"
+port = 465                      # defaults: 465 for ssl, 587 for starttls, 25 for none
+security = "ssl"                # "ssl" | "starttls" | "none"
+username = "you@gmail.com"      # defaults to [sender] email
+# password = "abcd efgh ijkl mnop"   # or export COLDMAIL_SMTP_PASSWORD=...
+
+[sender]
+name = "Your Name"
+email = "you@gmail.com"
+phone = "+91 90000 00000"       # optional -> {{sender_phone}}
+github = "https://github.com/you"  # optional -> {{sender_github}}
+
+[sending]
+delay_seconds = 20              # pause between live sends (dry runs have no delay)
+dry_run = true                  # true = live sending locked (safety lock)
+
+[roles.mern]
+template = "templates/mern.txt"
+resumes = ["resumes/mern.pdf"]
+aliases = ["full stack", "mern stack", "react"]
+```
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `[paths] contacts` | `contacts.csv` | Contacts file. Missing file is reported as a problem. |
+| `[paths] sent_log` | `sent_log.jsonl` | Created on the first live send. |
+| `[paths] outbox` | `outbox` | Created on the first dry run. |
+| `[smtp] host` | — | Required for live sending. |
+| `[smtp] port` | by `security` | 465 / 587 / 25 for ssl / starttls / none. |
+| `[smtp] security` | `ssl` | `ssl` uses `SMTP_SSL`; `starttls` upgrades a plain connection; `none` is plain SMTP. |
+| `[smtp] username` | `[sender] email` | Account used to log in. |
+| `[smtp] password` | — | App Password. Overridden by `COLDMAIL_SMTP_PASSWORD`. Prefer the env var. |
+| `[sender] name` | — | Display name in `From:` and `{{sender_name}}`. |
+| `[sender] email` | — | `From:` address and `{{sender_email}}`. Keep it the same as the Gmail account (or a verified "Send mail as" alias). |
+| `[sender] <key>` | — | Any extra key becomes `{{sender_<key>}}`. Non-string values are ignored. |
+| `[sending] delay_seconds` | `20` | Seconds between live sends (not after the last one). `0` disables pacing. |
+| `[sending] dry_run` | `true` | **Safety lock**: while `true`, the TUI's "Send live" explains how to unlock and refuses to send. Dry run always works. |
+| `[roles.<key>] template` | — | Path to the template file. |
+| `[roles.<key>] resumes` | — | One or more resume files attached to every contact of this role (unless the row's `resume` column overrides it). |
+| `[roles.<key>] aliases` | `[]` | Extra case-insensitive names accepted in the CSV's `role` column. |
+
+Config values are validated: wrong types, invalid security mode/port, missing role sections or aliases shared by two roles become problems listed by `coldmail check` and in the TUI's yellow problem bar. When something is invalid, sensible safe defaults are used (`ssl`, port 465, `dry_run = true`, 20s delay).
+
+### Unlocking live sending
+
+1. Set `dry_run = false` under `[sending]` in `config.toml`.
+2. Make sure `COLDMAIL_SMTP_PASSWORD` (or `[smtp] password`) is set.
+3. Press `r` in the TUI (or restart it). The top bar changes from `LIVE LOCKED` (yellow) to `LIVE ENABLED` (red).
+4. **Send yourself a test first:** add a row with your own address, a real role and your resume, dry-run it, open the `.eml`, then send it live and check your inbox.
+
+---
+
+## Using the TUI
+
+```
+uv run coldmail                  # uses ./config.toml
+uv run coldmail -c other.toml    # or: uv run coldmail check -c other.toml
+```
+
+Layout:
+
+- **Top bar** — sender, contacts file, and the live-send state (`LIVE LOCKED` / `LIVE ENABLED`).
+- **Problem bar** (when needed, yellow) — first problem and how many more there are; details are in `coldmail check` or in the right pane when there are no rows.
+- **Left pane** — the contact queue: `Sel` (✓ selected / · not selected), `#` (contact number), `Status`, `Name`, `Email`, `Role`. Use ↑/↓ to move; the highlighted row is previewed on the right.
+- **Right pane** — the selected contact's status, warnings, recipient, role, template, attachments, and the rendered Subject + body exactly as it will be sent. For error rows it shows the reason and the raw row.
+- **Action bar** — `Dry run (n)`, `Send live (n)`, `Reload`, `Quit` (mouse-clickable; they never steal keyboard focus from the table).
+- **Status bar** — selection and status counts.
+- **Footer** — key bindings.
+
+### Keys
+
+| Key | Action |
+| --- | --- |
+| `↑` / `↓` | Move through contacts (updates the preview). |
+| `x` | Toggle selection of the highlighted row (ignored for `sent`, `duplicate`, `error` rows). |
+| `a` | Select all eligible rows (`ready`, `previewed`, `failed`). |
+| `n` | Deselect all. |
+| `d` | **Dry run** the selected rows: confirm → `.eml` files written to `outbox/`. Nothing is sent. |
+| `s` | **Send live** the selected rows: confirm (`y` or click) → throttled live send. |
+| `r` | Reload config, contacts, templates and the sent log from disk (keeps your cursor where possible). |
+| `q` | Quit. |
+
+Inside dialogs: `y` confirms, `Esc` / `n` / `q` cancel (in the live-send dialog focus starts on **Cancel**, so a stray Enter cancels). While a batch is running, keys are ignored; use the **Cancel** button to stop after the current step, then **Close** to dismiss the summary. `Enter` activates the focused button.
+
+### Row statuses
+
+| Status | Meaning | Selectable? |
+| --- | --- | --- |
+| `ready` | Valid, rendered, waiting to be sent. | ✅ |
+| `previewed` | A dry run wrote its `.eml`; still valid and not sent. | ✅ |
+| `failed` | A live attempt failed for this recipient (reason shown in preview and log). Retry by sending again. | ✅ |
+| `sent` | Already emailed successfully according to the sent log (skipped to avoid duplicates). | ❌ |
+| `duplicate` | Same email address appeared earlier in the contacts file. | ❌ |
+| `error` | Cannot be rendered/sent: invalid email, empty role, unknown role, missing resume, broken template, unresolved placeholder, missing sender field. Reason is in preview / `check`. | ❌ |
+
+### What happens during a live batch
+
+1. **Confirm dialog** lists sender, SMTP server, pacing, total waiting time and up to 8 recipients. `y` (or clicking *Send live now*) starts; `Esc` cancels with nothing sent.
+2. One SMTP connection is opened and reused. Login/connection errors stop the batch before anything is sent (or at the point they occur) with a clear explanation; unattempted rows stay selected.
+3. For each selected contact: the message is built (fresh `Message-ID`, `Date`, attachments), sent, and recorded in the sent log. Between sends coldmail waits `delay_seconds` (the wait is interruptible by **Cancel**).
+4. A per-recipient error (rejected address, etc.) is logged with `status: "failed"`, the batch continues, and that row becomes `failed` and stays selected so you can retry just it.
+5. If the connection drops mid-send, coldmail reconnects once and retries that message before giving up on it.
+6. A progress dialog shows each step, a progress bar, **Cancel** and, at the end, a summary (sent / failed / previewed / stopped / cancelled). Nothing is ever sent twice by the tool: after a successful send the row becomes `sent` and is not selectable.
+
+---
+
+## Dry run, outbox and sent log
+
+**Dry run** writes one `.eml` per selected contact into `outbox/` (named `001_priya-sharma.eml`, …). Each file is the complete MIME message — headers, plain-text body and base64-encoded attachments — so you can open it in Thunderbird, Apple Mail, `mutt`, etc. and inspect exactly what would go out. Dry runs never connect to SMTP, never change the sent log, and have no delay.
+
+**Sent log** (`sent_log.jsonl`, one JSON object per line, append-only):
+
+```json
+{"timestamp":"2026-12-15T10:02:11+00:00","email":"hr@acme.example","role":"mern","subject":"Application for MERN role at Acme Corp","status":"sent","message_id":"<...@mail.gmail.com>","attachments":["mern.pdf"]}
+{"timestamp":"2026-12-15T10:03:05+00:00","email":"bad@acme.example","role":"ai","subject":"...","status":"failed","error":"SMTPRecipientsRefused: ...","message_id":"<...>"}
+```
+
+- Only entries with `"status": "sent"` block a future send (case-insensitive email match). `failed` entries are for your records and do **not** block a retry.
+- To deliberately re-send to someone who is marked `sent`, delete their `"sent"` line(s) from `sent_log.jsonl` (or remove the file) and press `r`. The email is still in the contacts file.
+- If the process is killed right after an email went out but before the log line was written, that one address could be attempted again — check the log if a run was interrupted mid-send.
+- The log contains no email bodies, only metadata.
+
+---
+
+## CLI commands
+
+```
+coldmail [--config PATH] [tui]          Open the TUI (default)
+coldmail [--config PATH] check          Validate and print a report; exit 0 = no problems, 1 = problems/row errors, 2 = config missing/invalid
+coldmail [--config PATH] preview --index N
+coldmail [--config PATH] preview --email someone@example.com
+```
+
+- `--config/-c` works before or after the command (`coldmail -c x.toml check` or `coldmail check -c x.toml`), default `./config.toml`.
+- `check` prints a summary (paths, sender, SMTP, password source, sent log, live lock, pacing), the roles table, problems, things missing before live sending, a contacts table with statuses/attachments/notes, and counts. Missing password and the dry-run lock are reported as warnings, not errors.
+- `preview` prints headers (From/To/Subject/Attachments/Template) and the rendered body for one contact; it exits 1 if the contact doesn't exist or cannot be rendered (printing the reason).
+- `python -m coldmail ...` works identically to `coldmail ...`.
+
+---
+
+## Deliverability & safety tips
+
+- **Test on yourself first.** Add a row with your own email, dry-run it, open the `.eml` in a mail client, then send it live and confirm it arrives (check spam too).
+- **Keep batches small while you start** (5–20), watch bounce/rejection errors, and stay well under Gmail's daily limits.
+- **Write real, specific templates.** Recruiters delete generic blasts. Reference the company and role, keep it under ~200 words, attach only the relevant resume.
+- **Pace sends** (the default 20s is reasonable) — don't set `delay_seconds = 0` for big batches.
+- **Plain text only.** coldmail sends no HTML, no tracking pixels, no link shorteners — all good for inbox placement.
+- **Don't email the same person twice.** The sent log handles this; duplicates within a file are skipped too.
+- **Check addresses you scrape.** `coldmail check` catches obvious syntax errors but cannot know if an address exists; hard bounces hurt your sender reputation.
+- **Personal data stays local.** `config.toml` (contains your SMTP password if you put it there), `contacts.csv`, `sent_log.jsonl`, `outbox/` and your resumes are all gitignored. Never commit them; never put your real resume or contact list in the example files.
+- Gmail may rewrite the `From:` header if `[sender] email` differs from the logged-in account. Keep them the same unless you've added a verified "Send mail as" alias.
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `Config file not found` | `cp config.example.toml config.toml`, or pass `--config PATH`. |
+| `Config file ... is not valid TOML` | Fix the syntax error reported by the message; `coldmail check` shows the same. |
+| `SMTP login failed ... use a 16-character App Password` | Use an App Password (requires 2-Step Verification), check `[smtp] username` is your full Gmail address, and make sure the password is current. A normal Google password will not work. |
+| `Live sending is locked: set dry_run = false ...` | Live sending is disabled by the safety lock. Set `dry_run = false` in `config.toml`, ensure the password is available, then press `r`. |
+| `SMTP password is missing` | `export COLDMAIL_SMTP_PASSWORD="..."` or set `[smtp] password` in `config.toml`. |
+| `Could not connect to host:port` | Check network/VPN/firewall and `host`/`port`/`security`. Gmail: `smtp.gmail.com`, `465`, `ssl`. |
+| `role 'X' is unknown` / `unknown role 'X'` | Add a matching `[roles.<key>]` or an alias in `config.toml`. |
+| `resume file not found: ...` | Put the file there or fix the path (relative to the config's folder) / the row's `resume` override. The default Gmail path uses `resumes/mern.pdf`, `resumes/ai.pdf`, `resumes/python.pdf`. |
+| `template uses {{job_link}} but no value is available` | Add the column to the contacts file, set the value in `[sender]`, or use a fallback: `{{job_link|https://...}}`. |
+| `the first non-empty line must be 'Subject: ...'` | Fix the template: its first non-empty line must start with `Subject:`. |
+| A placeholder shows blank + yellow warning | That cell is empty and the template has no fallback → add the value or write `{{company|your company}}`. |
+| Row shows `sent` but nothing arrived | Check spam and the Gmail "Sent" folder. `coldmail check` shows how many addresses are recorded as sent; the per-address details are in `sent_log.jsonl` (delete a `"sent"` line to allow re-sending). |
+| TUI columns or preview look cramped | Make the terminal window wider (≈120×32 or more is comfortable; the layout needs at least ~100 columns). |
+
+---
+
+## Development
+
+```bash
+uv sync              # install runtime + dev dependencies into .venv
+uv run pytest        # 90+ tests: core library, SMTP fake, CLI, TUI via Textual's headless pilot
+uv run coldmail check -c config.example.toml   # (after creating contacts.csv/resumes) sanity check
+```
+
+Project layout:
+
+```
+coldmail/
+  config.py      # load + validate config.toml, role matching, live prerequisites
+  contacts.py    # CSV/TSV parsing, header normalisation, row structure errors
+  templates.py   # Subject/body parsing, placeholder + fallback rendering, header sanitising
+  sentlog.py     # append-only JSONL sent log, dedupe lookup
+  mailer.py      # MIME message building, .eml writer, SMTP sender (ssl/starttls/none)
+  service.py     # build_queue() validation/rendering + run_batch() (dry run / live, retries, cancel)
+  tui.py         # Textual app: queue table, preview pane, confirm/info/progress modals
+  app.tcss       # TUI stylesheet
+  cli.py         # `coldmail [tui|check|preview]`
+templates/       # sample email templates (mern, ai, python)
+resumes/         # your resumes live here (gitignored except .gitkeep)
+config.example.toml
+contacts.example.csv
+tests/           # pytest suite (unit + fake-SMTP batch tests + TUI/CLI tests)
+docs/            # screenshot used in this README
+```
+
+Design notes:
+
+- The core (`config`, `contacts`, `templates`, `sentlog`, `mailer`, `service`) has no Textual imports and is fully testable headlessly; the TUI only orchestrates it. `run_batch` is synchronous and reports progress through a callback, with a `threading.Event` for cancellation; the TUI runs it on a worker thread and marshals updates back to the UI thread.
+- Live SMTP is covered in tests by patching `smtplib.SMTP`/`SMTP_SSL` with an in-memory fake (success, per-recipient rejection, auth failure, connect failure, disconnect + reconnect, cancel during delay, mid-batch failures).
+- TUI tests drive the real app headlessly (`App.run_test` + pilot): keyboard navigation, selection, confirmation defaults, dry-run files, live send, retries, cancel, fatal errors, reload and broken-config states.

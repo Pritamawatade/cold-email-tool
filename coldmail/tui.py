@@ -527,8 +527,7 @@ class ColdMailApp(App[None]):
         text.append(f"  ·  {display_path(cfg.contacts_file, cfg.base_dir)}", style="dim")
         text.append("  ·  ")
         if cfg.dry_run:
-            text.append("LIVE LOCKED", style="bold yellow")
-            text.append(" (dry_run = true)", style="yellow")
+            text.append("LIVE LOCKED (dry_run = true)", style="bold yellow")
         else:
             text.append("LIVE ENABLED", style="bold red")
         bar.update(text)

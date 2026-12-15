@@ -26,20 +26,25 @@ STATUS_STYLES = {
 
 
 def build_parser() -> argparse.ArgumentParser:
+    config_help = "path to config.toml (default: ./config.toml)"
+    # The subcommand copy uses SUPPRESS so `coldmail --config X check` keeps X
+    # while `coldmail check --config X` also works.
+    top_level = argparse.ArgumentParser(add_help=False)
+    top_level.add_argument("-c", "--config", default="config.toml", help=config_help)
+    under_command = argparse.ArgumentParser(add_help=False)
+    under_command.add_argument("-c", "--config", dest="config", default=argparse.SUPPRESS, help=config_help)
+
     parser = argparse.ArgumentParser(
         prog="coldmail",
         description="Send tailored job-application emails from a CSV/TSV file, with resumes attached.",
-    )
-    parser.add_argument(
-        "-c",
-        "--config",
-        default="config.toml",
-        help="path to config.toml (default: ./config.toml); place it before the command",
+        parents=[top_level],
     )
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
-    sub.add_parser("tui", help="open the terminal UI (default when no command is given)")
-    sub.add_parser("check", help="validate config, contacts, templates and resumes; print a report")
-    preview = sub.add_parser("preview", help="print one rendered email exactly as it would be sent")
+    sub.add_parser("tui", parents=[under_command], help="open the terminal UI (default when no command is given)")
+    sub.add_parser("check", parents=[under_command], help="validate config, contacts, templates and resumes; print a report")
+    preview = sub.add_parser(
+        "preview", parents=[under_command], help="print one rendered email exactly as it would be sent"
+    )
     group = preview.add_mutually_exclusive_group(required=True)
     group.add_argument("--index", type=int, help="contact number shown by `coldmail check`")
     group.add_argument("--email", help="recipient email address")

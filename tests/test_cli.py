@@ -146,6 +146,23 @@ def test_run_tui_missing_config(tmp_path: Path, capsys) -> None:
     assert "cp config.example.toml config.toml" in out
 
 
+def test_config_option_works_before_or_after_the_command(project: Path, tmp_path: Path, capsys, monkeypatch) -> None:
+    # A config file that is not in the current directory only loads when --config points at it
+    monkeypatch.chdir(tmp_path)
+    config = str(project / "config.toml")
+    for argv in (
+        ["--config", config, "check"],
+        ["check", "--config", config],
+        ["check", "-c", config],
+        ["-c", config, "preview", "--index", "1"],
+        ["preview", "--index", "1", "-c", config],
+    ):
+        capsys.readouterr()
+        assert main(argv) == 0, argv
+        out = capsys.readouterr().out
+        assert ("coldmail check" in out) or ("Priya Sharma" in out), argv
+
+
 def test_preview_requires_index_or_email(project: Path, capsys) -> None:
     import pytest
 
