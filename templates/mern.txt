@@ -1,0 +1,19 @@
+Subject: Application for {{role}} role at {{company|your company}}
+
+Hi {{name}},
+
+I'm {{sender_name}}, a full-stack developer working primarily with the MERN stack. I noticed the {{role}} opening at {{company|your company}} in {{location}} and would like to apply.
+
+A quick snapshot of what I bring:
+- React front ends (hooks, Redux, TypeScript) backed by Node.js and Express APIs
+- MongoDB data modelling and REST API design for production apps
+- Comfortable with testing, Git-based workflows and deploying to cloud hosts
+
+I've attached my resume with the details. I'd welcome a short conversation about how I can help {{company|your company}} ship faster.
+
+Thank you for your time.
+
+Best regards,
+{{sender_name}}
+{{sender_email}}
+{{sender_phone}}

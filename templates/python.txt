@@ -1,0 +1,19 @@
+Subject: Application for {{role}} role at {{company|your company}}
+
+Hi {{name}},
+
+I'm {{sender_name}}, a Python developer who enjoys building clean backends and automation that people can rely on. I came across the {{role}} opening at {{company|your company}} in {{location}} and would like to apply.
+
+Highlights of my experience:
+- Designing REST APIs and services with Python, FastAPI or Django
+- Writing efficient data processing scripts, automation and integrations
+- Strong grounding in testing, SQL databases and Linux-based deployments
+
+I've attached my resume for your review. I'd appreciate the chance to talk about how I can contribute to {{company|your company}}.
+
+Thank you for your time and consideration.
+
+Best regards,
+{{sender_name}}
+{{sender_email}}
+{{sender_phone}}

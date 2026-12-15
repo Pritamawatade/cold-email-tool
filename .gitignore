@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+
+# Personal data — never commit these
+config.toml
+contacts.csv
+contacts.tsv
+sent_log.jsonl
+outbox/
+resumes/*
+!resumes/.gitkeep
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

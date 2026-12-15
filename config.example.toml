@@ -1,0 +1,47 @@
+# coldmail configuration
+# Copy this file to config.toml and edit it. config.toml is gitignored.
+
+[paths]
+contacts = "contacts.csv"          # CSV or TSV file with one row per recipient
+sent_log = "sent_log.jsonl"        # records successful sends so they are never repeated
+outbox = "outbox"                  # dry-run .eml preview files are written here
+
+[smtp]
+host = "smtp.gmail.com"
+port = 465
+security = "ssl"                   # "ssl" (port 465) or "starttls" (port 587)
+username = "you@gmail.com"
+# password = "abcd efgh ijkl mnop"
+# ^ Prefer the environment variable instead:
+#     export COLDMAIL_SMTP_PASSWORD="abcd efgh ijkl mnop"
+#   This must be a Google App Password (https://myaccount.google.com/apppasswords),
+#   NOT your normal Google password. It requires 2-Step Verification on your account.
+
+[sender]
+name = "Your Name"
+email = "you@gmail.com"
+# Any extra key here becomes a template placeholder named sender_<key>.
+phone = "+91 90000 00000"
+github = "https://github.com/yourhandle"
+
+[sending]
+delay_seconds = 20                 # pause between live sends; dry runs have no delay
+dry_run = true                     # true = live sending is locked (safety). Set to false when ready.
+
+# Map the `role` column in your contacts file to a template and resume(s).
+# Matching is case-insensitive; `aliases` lets you use other spellings in the CSV.
+# The template path is relative to this config file; resume paths are too.
+[roles.mern]
+template = "templates/mern.txt"
+resumes = ["resumes/mern.pdf"]
+aliases = ["full stack", "mern stack", "react"]
+
+[roles.ai]
+template = "templates/ai.txt"
+resumes = ["resumes/ai.pdf"]
+aliases = ["ai engineer", "ml", "ml engineer", "machine learning"]
+
+[roles.python]
+template = "templates/python.txt"
+resumes = ["resumes/python.pdf"]
+aliases = ["python engineer", "python developer", "backend"]

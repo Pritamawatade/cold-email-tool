@@ -1,0 +1,19 @@
+Subject: Application for {{role}} role at {{company|your company}}
+
+Hi {{name}},
+
+I'm {{sender_name}}, an engineer focused on applied AI and machine learning. I saw that {{company|your company}} is hiring for a {{role}} position in {{location}}, and I'd love to be considered.
+
+What I can contribute:
+- Building LLM-powered applications with Python, prompt engineering and retrieval-augmented generation
+- Training and evaluating models with PyTorch and scikit-learn
+- Turning prototypes into reliable APIs and pipelines that run in production
+
+My resume is attached for a fuller picture of my work. I'd be glad to walk you through relevant projects and discuss how I can add value to the team at {{company|your company}}.
+
+Thanks for your consideration.
+
+Best regards,
+{{sender_name}}
+{{sender_email}}
+{{sender_phone}}
