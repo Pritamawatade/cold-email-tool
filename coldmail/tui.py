@@ -277,6 +277,12 @@ class SendingScreen(ModalScreen[None]):
         text-style: bold;
         margin-bottom: 1;
     }
+    SendingScreen #sending-title.complete {
+        color: $success;
+    }
+    SendingScreen #sending-title.stopped {
+        color: $warning;
+    }
     SendingScreen #sending-current {
         height: auto;
         color: $text-muted;
@@ -344,8 +350,11 @@ class SendingScreen(ModalScreen[None]):
         self.completed = min(self.completed + 1, self.total)
         self.query_one("#sending-progress", ProgressBar).update(progress=self.completed)
 
-    def finish(self, summary: list[str], *, complete: bool) -> None:
+    def finish(self, summary: list[str], *, complete: bool, heading: str) -> None:
         self.finished = True
+        title = self.query_one("#sending-title", Static)
+        title.update(heading)
+        title.set_classes("complete" if complete else "stopped")
         log = self.query_one("#sending-log", RichLog)
         if log.lines:
             log.write("─" * 40)
@@ -409,11 +418,10 @@ class ColdMailApp(App[None]):
         table = self.query_one("#table", DataTable)
         table.add_column("Sel", key="sel", width=3)
         table.add_column("#", key="num", width=3)
-        table.add_column("Status", key="status", width=10)
+        table.add_column("Status", key="status", width=9)
         table.add_column("Name", key="name")
         table.add_column("Email", key="email")
-        table.add_column("Role", key="role", width=8)
-        table.add_column("Company", key="company")
+        table.add_column("Role", key="role", width=6)
         table.focus()
         self._reload_state()
 
@@ -453,7 +461,6 @@ class ColdMailApp(App[None]):
                 contact.display_name,
                 contact.email,
                 contact.role_key or contact.role_raw or "—",
-                contact.company or "—",
                 key=str(contact.index),
             )
 
@@ -559,7 +566,7 @@ class ColdMailApp(App[None]):
             parts.append(f"{counts['error']} errors")
         if counts.get("duplicate"):
             parts.append(f"{counts['duplicate']} duplicates")
-        bar.update("  ·  " + "  ·  ".join(parts))
+        bar.update(" " + "  ·  ".join(parts))
 
     def _refresh_buttons(self) -> None:
         selected = len(self.queue.selected_items()) if self.queue is not None else 0
@@ -624,7 +631,8 @@ class ColdMailApp(App[None]):
         text.append("Role:    ", style="bold")
         text.append(rendered.role_key)
         if rendered.template is not None:
-            text.append(f"   template: {display_path(rendered.template, cfg.base_dir)}", style="dim")
+            text.append("  ·  ", style="dim")
+            text.append(f"template: {display_path(rendered.template, cfg.base_dir)}", style="dim")
         text.append("\n")
         text.append("Attach:  ", style="bold")
         text.append(", ".join(f"{path.name} ({_human_size(path)})" for path in rendered.attachments) + "\n")
@@ -808,10 +816,15 @@ class ColdMailApp(App[None]):
 
         self._update_row(contact)
         if screen is not None:
-            marker = {"sent": "✓ sent", "previewed": "✓ previewed", "failed": "✗ failed"}.get(status, status)
-            line = f"{marker}: {contact.display_name} <{contact.email}>"
-            if detail:
-                line += f" — {detail}"
+            who = f"{contact.display_name} <{contact.email}>"
+            if status == "sent":
+                line = f"✓ sent  {who}"
+            elif status == "previewed":
+                line = f"✓ {who} → {detail}"
+            elif status == "failed":
+                line = f"✗ failed  {who} — {detail}"
+            else:
+                line = f"{status}  {who}"
             screen.add_line(line)
             if status == "sent" and self.config is not None and screen.completed < screen.total:
                 screen.set_current(f"Sent. Waiting {self.config.delay_seconds:g}s before the next email…")
@@ -843,9 +856,17 @@ class ColdMailApp(App[None]):
         if failed_count:
             lines.append("Failed rows are marked 'failed' and stay selected — send again to retry them.")
 
+        if outcome.fatal_error:
+            heading = "Batch stopped"
+        elif outcome.cancelled:
+            heading = "Batch cancelled"
+        elif dry_run:
+            heading = "Dry run finished"
+        else:
+            heading = "Live send finished"
         screen = self._active_sending_screen()
         if screen is not None:
-            screen.finish(lines, complete=complete)
+            screen.finish(lines, complete=complete, heading=heading)
 
         self._refresh_statusbar()
         self._refresh_buttons()

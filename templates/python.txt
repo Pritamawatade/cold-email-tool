@@ -9,7 +9,7 @@ Highlights of my experience:
 - Writing efficient data processing scripts, automation and integrations
 - Strong grounding in testing, SQL databases and Linux-based deployments
 
-I've attached my resume for your review. I'd appreciate the chance to talk about how I can contribute to {{company|your company}}.
+I've attached my resume for your review. I'd appreciate the chance to talk about how I can contribute to the team at {{company|your company}}.
 
 Thank you for your time and consideration.
 

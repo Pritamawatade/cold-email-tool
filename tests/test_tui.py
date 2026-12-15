@@ -61,7 +61,6 @@ async def test_loads_table_and_previews_highlighted_row(project: Path, fake_smtp
         assert cell_text(app, 1, "name") == "Priya Sharma"
         assert cell_text(app, 1, "email") == "hr@acme.test"
         assert cell_text(app, 1, "role") == "mern"
-        assert cell_text(app, 1, "company") == "Acme Corp"
         assert "2 selected / 2 eligible" in statusbar_text(app)
         assert app.query_one("#btn-dry", Button).label == "Dry run (2)"
 

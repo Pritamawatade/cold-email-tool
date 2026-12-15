@@ -22,7 +22,7 @@ Screen {
 }
 
 #left {
-    width: 58%;
+    width: 60%;
     height: 1fr;
     padding-right: 1;
     border-right: solid $panel;
@@ -37,11 +37,11 @@ Screen {
 }
 
 #actions ActionButton {
-    margin: 0 1 0 0;
+    margin: 0 2 0 0;
 }
 
 #right {
-    width: 42%;
+    width: 40%;
     height: 1fr;
     padding: 0 1 1 1;
     background: $surface;
