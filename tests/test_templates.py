@@ -1,0 +1,119 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from coldmail.templates import (
+    TemplateError,
+    load_template,
+    parse_template,
+    render_template,
+    render_text,
+    sanitize_header,
+)
+from tests.conftest import ROOT
+
+
+def test_parse_template_subject_and_body() -> None:
+    tpl = parse_template(
+        "\n\nSubject: Hello {{name}} at {{company|Acme}}\n\nHi {{name}},\n{{sender_name}}\n",
+        Path("t.txt"),
+    )
+    assert tpl.subject == "Hello {{name}} at {{company|Acme}}"
+    assert tpl.body.startswith("Hi {{name}},")
+    assert tpl.body.endswith("\n")
+    assert tpl.keys == {"name", "company", "sender_name"}
+    assert tpl.required_keys == {"name", "sender_name"}
+
+
+def test_parse_template_errors() -> None:
+    with pytest.raises(TemplateError, match="template is empty"):
+        parse_template("   \n\n", Path("t.txt"))
+    with pytest.raises(TemplateError, match="first non-empty line"):
+        parse_template("Hi {{name}},\n\nSubject: too late\n", Path("t.txt"))
+    with pytest.raises(TemplateError, match="Subject line is empty"):
+        parse_template("Subject:   \n\nBody\n", Path("t.txt"))
+    # lowercase "subject:" is accepted
+    assert parse_template("subject: lowercase works\n\nBody\n", Path("t.txt")).subject == "lowercase works"
+
+
+def test_load_template_missing_file(tmp_path: Path) -> None:
+    with pytest.raises(TemplateError, match="template not found"):
+        load_template(tmp_path / "nope.txt")
+
+
+def test_render_basic_and_case_insensitive() -> None:
+    text, unresolved, empty = render_text("Hi {{ Name }}, from {{sender_name}}", {"name": "Priya", "sender_name": "Me"})
+    assert text == "Hi Priya, from Me"
+    assert unresolved == []
+    assert empty == []
+
+
+def test_render_fallback_when_key_missing_or_empty() -> None:
+    text, unresolved, empty = render_text(
+        "[{{missing|fallback}}] [{{blank|fallback}}] [{{missing|}}]", {"blank": "  "}
+    )
+    assert text == "[fallback] [fallback] []"
+    assert unresolved == []
+    assert empty == []
+
+
+def test_render_empty_without_fallback_warns_and_missing_without_fallback_errors() -> None:
+    text, unresolved, empty = render_text("Hi {{name}} at {{company}} / {{job_link}}", {"name": "Priya", "company": ""})
+    assert text == "Hi Priya at  / {{job_link}}"
+    assert empty == ["company"]
+    assert unresolved == ["job_link"]
+
+
+def test_render_template_returns_sanitized_subject_and_body() -> None:
+    tpl = parse_template(
+        "Subject: Apply {{role}} {{name}}\n\nHi {{name}},\n\n{{sender_name}}\n\n\n",
+        Path("t.txt"),
+    )
+    subject, body, unresolved, empty = render_template(
+        tpl, {"role": "MERN", "name": "Priya\nBcc: evil@x.test", "sender_name": "Me", "company": ""}
+    )
+    assert subject == "Apply MERN Priya Bcc: evil@x.test"
+    assert "\n" not in subject
+    assert body == "Hi Priya\nBcc: evil@x.test,\n\nMe\n"
+    assert unresolved == []
+    assert empty == []
+
+
+def test_render_template_dedupes_issues() -> None:
+    tpl = parse_template("Subject: {{a}} {{a}}\n\n{{a}} {{b}} {{b}}\n", Path("t.txt"))
+    subject, body, unresolved, empty = render_template(tpl, {"a": "", "b": ""})
+    assert subject == ""
+    assert body == "\n"
+    assert unresolved == []
+    assert empty == ["a", "b"]
+
+
+def test_sanitize_header() -> None:
+    assert sanitize_header("  Hello\r\nBcc: x@y.test\t world  ") == "Hello Bcc: x@y.test world"
+
+
+def test_sample_templates_render_cleanly_with_example_contacts() -> None:
+    from coldmail.contacts import load_contacts
+
+    contacts = load_contacts(ROOT / "contacts.example.csv")
+    assert contacts.problems == []
+    sender = {
+        "sender_name": "Your Name",
+        "sender_email": "you@gmail.com",
+        "sender_phone": "+91 90000 00000",
+    }
+    role_templates = {"mern": "mern.txt", "ai": "ai.txt", "python": "python.txt"}
+    aliases = {"Python Engineer": "python"}
+    for contact in contacts.contacts:
+        role = aliases.get(contact.role_raw, contact.role_raw.lower())
+        tpl = load_template(ROOT / "templates" / role_templates[role])
+        subject, body, unresolved, empty = render_template(tpl, {**sender, **contact.fields})
+        assert unresolved == [], contact.email
+        assert empty == [], contact.email
+        assert contact.name in body
+        assert contact.name not in subject
+        assert "{{" not in subject and "{{" not in body
+        assert subject.startswith("Application for ")
+        assert contact.company in subject or contact.company in body

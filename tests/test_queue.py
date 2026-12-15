@@ -1,0 +1,222 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from coldmail.config import load_config
+from coldmail.sentlog import append_entry
+from coldmail.service import build_queue
+
+
+def by_email(queue) -> dict:
+    return {contact.email: contact for contact in queue.contacts}
+
+
+def test_build_queue_renders_each_contact(project: Path) -> None:
+    queue = build_queue(load_config(project / "config.toml"))
+    assert queue.problems == []
+    contacts = by_email(queue)
+    assert list(contacts) == ["hr@acme.test", "careers@nova.test"]
+
+    priya = contacts["hr@acme.test"]
+    assert priya.status == "ready"
+    assert priya.selected is True
+    assert priya.role_key == "mern"
+    rendered = priya.rendered
+    assert rendered.subject == "Application for MERN at Acme Corp"
+    assert "Hi Priya Sharma," in rendered.body
+    assert "I am Test Sender and I want to work at Acme Corp in Remote." in rendered.body
+    assert rendered.body.endswith("Test Sender\nme@test.test\n")
+    assert rendered.attachments == (project / "resumes" / "mern.pdf",)
+    assert rendered.template == project / "templates" / "mern.txt"
+
+    rahul = contacts["careers@nova.test"]
+    assert rahul.status == "ready"
+    assert rahul.rendered.subject == "AI role at Nova Labs"
+    assert "(+91 00000 00000)" in rahul.rendered.body
+    assert rahul.rendered.attachments == (project / "resumes" / "ai.pdf",)
+    assert queue.counts()["ready"] == 2
+    assert [c.index for c in queue.selected_items()] == [1, 2]
+
+
+def test_unknown_role_and_case_insensitive_alias(project: Path) -> None:
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "a@x.test,A,Acme,Full Stack,Remote\n"
+        "b@x.test,B,Beta,Blockchain,Remote\n"
+        "c@x.test,C,Gamma,  ai  ,Remote\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    contacts = by_email(queue)
+    assert contacts["a@x.test"].status == "ready"
+    assert contacts["a@x.test"].role_key == "mern"
+    assert contacts["c@x.test"].status == "ready"
+    assert contacts["c@x.test"].role_key == "ai"
+    bad = contacts["b@x.test"]
+    assert bad.status == "error"
+    assert "unknown role 'Blockchain'" in bad.status_detail
+    assert "ai, mern" in bad.status_detail
+    assert bad.selected is False
+    assert bad.rendered is None
+
+
+def test_duplicate_rows_are_skipped_case_insensitively(project: Path) -> None:
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "hr@acme.test,First,Acme,MERN,Remote\n"
+        "HR@ACME.TEST,Second,Acme,AI,Remote\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    first, second = queue.contacts
+    assert first.status == "ready"
+    assert second.status == "duplicate"
+    assert second.selected is False
+    assert second.rendered is None
+
+
+def test_sent_log_marks_contacts_as_already_sent(project: Path) -> None:
+    append_entry(project / "sent_log.jsonl", {"email": "HR@acme.test", "role": "mern", "subject": "x", "status": "sent"})
+    append_entry(project / "sent_log.jsonl", {"email": "careers@nova.test", "role": "ai", "subject": "x", "status": "failed", "error": "x"})
+    queue = build_queue(load_config(project / "config.toml"))
+    contacts = by_email(queue)
+    sent = contacts["hr@acme.test"]
+    assert sent.status == "sent"
+    assert sent.selected is False
+    assert sent.rendered is not None  # still previewable
+    assert "sent_log.jsonl" in sent.status_detail
+    # a previous failure does not block a retry
+    assert contacts["careers@nova.test"].status == "ready"
+    assert [c.email for c in queue.selected_items()] == ["careers@nova.test"]
+
+
+def test_missing_resume_reports_error_and_problem(project: Path) -> None:
+    (project / "resumes" / "ai.pdf").unlink()
+    queue = build_queue(load_config(project / "config.toml"))
+    assert any("Role 'ai': resume not found" in p for p in queue.problems)
+    rahul = by_email(queue)["careers@nova.test"]
+    assert rahul.status == "error"
+    assert rahul.status_detail == "resume file not found: resumes/ai.pdf"
+    assert rahul.selected is False
+
+
+def test_resume_override_per_row(project: Path) -> None:
+    (project / "resumes" / "custom.pdf").write_bytes(b"%PDF custom")
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location,resume\n"
+        "a@x.test,A,Acme,MERN,Remote,resumes/custom.pdf\n"
+        "b@x.test,B,Acme,MERN,Remote,resumes/missing.pdf\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    contacts = by_email(queue)
+    assert contacts["a@x.test"].rendered.attachments == (project / "resumes" / "custom.pdf",)
+    assert contacts["b@x.test"].status == "error"
+    assert "resumes/missing.pdf" in contacts["b@x.test"].status_detail
+
+
+def test_template_required_placeholder_missing_everywhere(project: Path) -> None:
+    (project / "templates" / "mern.txt").write_text(
+        "Subject: Apply {{role}}\n\nHi {{name}}, see {{job_link}} and {{sender_phone}}.\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    assert any("uses {{job_link}}" in p and "no 'job_link' column" in p for p in queue.problems)
+    priya = by_email(queue)["hr@acme.test"]
+    assert priya.status == "error"
+    assert "{{job_link}}" in priya.status_detail
+    # sender_phone is provided by [sender], so it is not reported
+    assert all("sender_phone" not in p for p in queue.problems)
+
+
+def test_template_fallback_allows_missing_column_without_problem(project: Path) -> None:
+    (project / "templates" / "mern.txt").write_text(
+        "Subject: Apply {{role}} {{job_link|}}\n\nHi {{name}}, {{job_link|see my portfolio}}.\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    assert queue.problems == []
+    priya = by_email(queue)["hr@acme.test"]
+    assert priya.status == "ready"
+    assert priya.rendered.subject == "Apply MERN"
+    assert "see my portfolio" in priya.rendered.body
+    assert priya.warnings == ()
+
+
+def test_empty_cell_with_fallback_is_silent(project: Path) -> None:
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "hr@acme.test,Priya,,MERN,Remote\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    priya = queue.contacts[0]
+    assert priya.status == "ready"
+    assert priya.rendered.subject == "Application for MERN at your company"
+    assert "I want to work at your company in Remote" in priya.rendered.body
+    assert priya.warnings == ()
+
+
+def test_empty_cell_without_fallback_renders_blank_with_warning(project: Path) -> None:
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "hr@acme.test,Priya,,AI,Remote\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    priya = queue.contacts[0]
+    assert priya.status == "ready"
+    assert priya.rendered.subject == "AI role at"
+    assert priya.warnings == ("'company' is empty in the contacts file and the template has no fallback",)
+    assert priya.rendered.warnings == priya.warnings
+
+
+def test_empty_cell_without_fallback_in_required_spot(project: Path) -> None:
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "hr@acme.test,,Acme,MERN,Remote\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    priya = queue.contacts[0]
+    assert priya.status == "ready"
+    assert priya.warnings == ("'name' is empty in the contacts file and the template has no fallback",)
+    assert priya.rendered.body.startswith("Hi ,")
+
+
+def test_broken_template_reports_problem_and_row_errors(project: Path) -> None:
+    (project / "templates" / "ai.txt").write_text("Hi {{name}}, forgot the subject line.\n", encoding="utf-8")
+    queue = build_queue(load_config(project / "config.toml"))
+    assert any("Role 'ai':" in p and "first non-empty line" in p for p in queue.problems)
+    rahul = by_email(queue)["careers@nova.test"]
+    assert rahul.status == "error"
+    assert "first non-empty line" in rahul.status_detail
+    # mern is unaffected
+    assert by_email(queue)["hr@acme.test"].status == "ready"
+
+
+def test_structural_contact_errors_pass_through(project: Path) -> None:
+    (project / "contacts.csv").write_text(
+        "email,role\nnot-an-email,MERN\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    contact = queue.contacts[0]
+    assert contact.status == "error"
+    assert "invalid email" in contact.status_detail
+    assert queue.selected_items() == []
+
+
+def test_missing_contacts_file(project: Path) -> None:
+    (project / "contacts.csv").unlink()
+    queue = build_queue(load_config(project / "config.toml"))
+    assert queue.contacts == []
+    assert sum("Contacts file not found" in p for p in queue.problems) == 1
+
+
+def test_template_with_missing_optional_column_via_explicit_override(project: Path) -> None:
+    # resume column absent everywhere is fine (falls back to the role's resume list)
+    queue = build_queue(load_config(project / "config.toml"))
+    assert all(c.status == "ready" for c in queue.contacts)
