@@ -1,0 +1,64 @@
+Screen {
+    layout: vertical;
+}
+
+#topbar {
+    height: auto;
+    padding: 0 1;
+    background: $primary;
+    color: $text;
+}
+
+#problembar {
+    height: auto;
+    padding: 0 1;
+    background: $warning;
+    color: $text;
+    text-style: bold;
+}
+
+#main {
+    height: 1fr;
+}
+
+#left {
+    width: 58%;
+    height: 1fr;
+    padding-right: 1;
+    border-right: solid $panel;
+}
+
+#table {
+    height: 1fr;
+}
+
+#actions {
+    height: auto;
+}
+
+#actions ActionButton {
+    margin: 0 1 0 0;
+}
+
+#right {
+    width: 42%;
+    height: 1fr;
+    padding: 0 1 1 1;
+    background: $surface;
+}
+
+#preview {
+    height: auto;
+    width: 1fr;
+}
+
+#statusbar {
+    height: 1;
+    padding: 0 1;
+    background: $panel;
+    color: $text-muted;
+}
+
+Footer {
+    background: $panel;
+}

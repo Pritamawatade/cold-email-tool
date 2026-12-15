@@ -1,0 +1,154 @@
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+from coldmail.cli import main
+from coldmail.sentlog import append_entry
+from tests.conftest import ROOT
+
+
+def test_check_reports_success_for_valid_project(project: Path, capsys) -> None:
+    code = main(["--config", str(project / "config.toml"), "check"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "coldmail check" in out
+    assert "Roles" in out
+    assert "mern" in out and "ai" in out
+    assert "Contacts (2)" in out
+    assert "Priya Sharma" in out
+    assert "ready" in out
+    assert "Summary: ready: 2" in out
+    assert "All good" in out
+
+
+def test_check_flags_problems_and_row_errors(project: Path, capsys) -> None:
+    (project / "resumes" / "ai.pdf").unlink()
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "hr@acme.test,Priya,Acme,MERN,Remote\n"
+        "x@acme.test,X,Acme,Blockchain,Remote\n",
+        encoding="utf-8",
+    )
+    code = main(["--config", str(project / "config.toml"), "check"])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "Problems (1)" in out
+    assert "Role 'ai': resume not found" in out
+    assert "unknown role" in out
+    assert "Blockchain" in out
+    assert "Some rows cannot be sent" in out
+
+
+def test_check_warns_about_missing_password_and_dry_run_lock(project: Path, monkeypatch, capsys) -> None:
+    monkeypatch.delenv("COLDMAIL_SMTP_PASSWORD", raising=False)
+    (project / "config.toml").write_text(
+        (project / "config.toml").read_text(encoding="utf-8")
+        .replace('password = "app-password"\n', "")
+        .replace("dry_run = false", "dry_run = true"),
+        encoding="utf-8",
+    )
+    code = main(["--config", str(project / "config.toml"), "check"])
+    out = capsys.readouterr().out
+    assert code == 0  # warnings/locks are not errors
+    assert "LOCKED (dry_run = true)" in out
+    assert "Before live sending:" in out
+    assert "SMTP password is missing" in out
+
+
+def test_check_missing_config_returns_2(tmp_path: Path, capsys) -> None:
+    code = main(["--config", str(tmp_path / "nope.toml"), "check"])
+    out = capsys.readouterr().out
+    assert code == 2
+    assert "Config file not found" in out
+    assert "config.example.toml" in out
+
+
+def test_check_example_project_passes_with_no_problems(tmp_path: Path, capsys, monkeypatch) -> None:
+    monkeypatch.delenv("COLDMAIL_SMTP_PASSWORD", raising=False)
+    shutil.copytree(ROOT / "templates", tmp_path / "templates")
+    (tmp_path / "resumes").mkdir()
+    for name in ("mern.pdf", "ai.pdf", "python.pdf"):
+        (tmp_path / "resumes" / name).write_bytes(b"%PDF-1.4")
+    shutil.copy(ROOT / "contacts.example.csv", tmp_path / "contacts.csv")
+    shutil.copy(ROOT / "config.example.toml", tmp_path / "config.toml")
+    code = main(["--config", str(tmp_path / "config.toml"), "check"])
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "Problems" not in out
+    assert "Summary: ready: 4" in out
+    # aliases from the example config resolve "Python Engineer" to the python role
+    assert "python" in out
+
+
+def test_preview_by_index_and_email(project: Path, capsys) -> None:
+    config = str(project / "config.toml")
+    assert main(["--config", config, "preview", "--index", "1"]) == 0
+    out = capsys.readouterr().out
+    assert "#1  Priya Sharma <hr@acme.test>" in out
+    assert "From:    Test Sender <me@test.test>" in out
+    assert "To:      Priya Sharma <hr@acme.test>" in out
+    assert "Subject: Application for MERN at Acme Corp" in out
+    assert "mern.pdf (resumes/mern.pdf)" in out
+    assert "I am Test Sender and I want to work at Acme Corp in Remote." in out
+
+    assert main(["--config", config, "preview", "--email", "CAREERS@NOVA.TEST"]) == 0
+    out = capsys.readouterr().out
+    assert "Rahul Verma <careers@nova.test>" in out
+    assert "Subject: AI role at Nova Labs" in out
+    assert "ai.pdf (resumes/ai.pdf)" in out
+
+
+def test_preview_unknown_contact_or_index(project: Path, capsys) -> None:
+    config = str(project / "config.toml")
+    assert main(["--config", config, "preview", "--email", "nobody@x.test"]) == 1
+    assert "No contact found" in capsys.readouterr().out
+    assert main(["--config", config, "preview", "--index", "99"]) == 1
+    assert "No contact found for index 99" in capsys.readouterr().out
+
+
+def test_preview_error_row_explains_problem(project: Path, capsys) -> None:
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "x@acme.test,X,Acme,Blockchain,Remote\n",
+        encoding="utf-8",
+    )
+    code = main(["--config", str(project / "config.toml"), "preview", "--index", "1"])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "unknown role 'Blockchain'" in out
+    assert "cannot be rendered" in out
+
+
+def test_check_shows_sent_and_duplicate_states(project: Path, capsys) -> None:
+    append_entry(project / "sent_log.jsonl", {"email": "hr@acme.test", "role": "mern", "subject": "x", "status": "sent"})
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "hr@acme.test,Priya,Acme,MERN,Remote\n"
+        "HR@ACME.TEST,Priya Two,Acme,AI,Remote\n"
+        "new@acme.test,New,Acme,AI,Remote\n",
+        encoding="utf-8",
+    )
+    code = main(["--config", str(project / "config.toml"), "check"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "1 address(es) already sent" in out
+    assert "duplicate" in out
+    assert "sent" in out
+    assert "Summary: ready: 1  ·  sent: 1  ·  duplicate: 1" in out
+
+
+def test_run_tui_missing_config(tmp_path: Path, capsys) -> None:
+    code = main(["--config", str(tmp_path / "missing.toml")])
+    out = capsys.readouterr().out
+    assert code == 2
+    assert "Config file not found" in out
+    assert "cp config.example.toml config.toml" in out
+
+
+def test_preview_requires_index_or_email(project: Path, capsys) -> None:
+    import pytest
+
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--config", str(project / "config.toml"), "preview"])
+    assert excinfo.value.code == 2
