@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import smtplib
 import threading
 from dataclasses import dataclass, field
@@ -110,7 +111,12 @@ def build_queue(config: Config) -> Queue:
             contact.selected = False
             continue
 
-        context = {**sender_ctx, **contact.fields}
+        pune_interview = (
+            "I also live in Pune and if you want i am open for face to face interview as well"
+            if re.search(r"\bpune\b", contact.location, re.IGNORECASE)
+            else ""
+        )
+        context = {**sender_ctx, **contact.fields, "pune_interview": pune_interview}
         subject, body, unresolved, empty = render_template(template, context)
         if not subject:
             contact.status = "error"
