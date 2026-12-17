@@ -254,12 +254,13 @@ The full set of nine role blocks (software, tester, automation, SRE, .NET, netwo
 | `[sender] email` | — | `From:` address and `{{sender_email}}`. Keep it the same as the Gmail account (or a verified "Send mail as" alias). |
 | `[sender] <key>` | — | Any extra key becomes `{{sender_<key>}}`. Non-string values are ignored. |
 | `[sending] delay_seconds` | `20` | Seconds between live sends (not after the last one). `0` disables pacing. |
+| `[sending] smtp_timeout` | `30` | SMTP connection timeout in seconds; must be finite and greater than zero. |
 | `[sending] dry_run` | `true` | **Safety lock**: while `true`, the TUI's "Send live" explains how to unlock and refuses to send. Dry run always works. |
 | `[roles.<key>] template` | — | Path to the template file. |
 | `[roles.<key>] resumes` | — | One or more resume files attached to every contact of this role (unless the row's `resume` column overrides it). |
 | `[roles.<key>] aliases` | `[]` | Extra case-insensitive names accepted in the CSV's `role` column. |
 
-Config values are validated: wrong types, invalid security mode/port, missing role sections or aliases shared by two roles become problems listed by `coldmail check` and in the TUI's yellow problem bar. When something is invalid, sensible safe defaults are used (`ssl`, port 465, `dry_run = true`, 20s delay).
+Config values are validated: wrong types, invalid security mode/port, missing role sections or aliases shared by two roles become problems listed by `coldmail check` and in the TUI's yellow problem bar. When something is invalid, sensible safe defaults are used (`ssl`, port 465, `dry_run = true`, 20s delay, 30s SMTP timeout).
 
 ### Unlocking live sending
 

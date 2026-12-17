@@ -125,7 +125,16 @@ def build_queue(config: Config) -> Queue:
             continue
 
         if contact.resume_override:
-            attachments = [resolve_path(config.base_dir, value) for value in contact.resume_override]
+            try:
+                attachments = [
+                    resolve_path(config.base_dir, value, restrict_to_base=True)
+                    for value in contact.resume_override
+                ]
+            except ValueError as exc:
+                contact.status = "error"
+                contact.status_detail = str(exc)
+                contact.selected = False
+                continue
         else:
             attachments = list(role.resumes)
         if not attachments:

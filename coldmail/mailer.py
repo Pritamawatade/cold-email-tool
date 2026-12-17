@@ -10,7 +10,7 @@ from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 from pathlib import Path
 
-from .config import Config
+from .config import Config, MAX_ATTACHMENT_SIZE
 from .templates import RenderedEmail, sanitize_header
 
 _EXTRA_TYPES = {
@@ -21,7 +21,6 @@ _EXTRA_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
 }
-
 
 class FatalSendError(Exception):
     """An error that should stop the whole batch (bad login, cannot connect, ...)."""
@@ -61,6 +60,15 @@ def build_message(rendered: RenderedEmail, config: Config) -> EmailMessage:
     message["Message-ID"] = make_msgid(domain=domain)
     message.set_content(rendered.body)
     for path in rendered.attachments:
+        # Security: validate attachment size before reading into memory
+        try:
+            size = path.stat().st_size
+        except OSError as exc:
+            raise FatalSendError(f"Cannot stat attachment {path}: {exc}") from None
+        if size > MAX_ATTACHMENT_SIZE:
+            raise FatalSendError(
+                f"Attachment {path.name} ({size} bytes) exceeds maximum allowed size of {MAX_ATTACHMENT_SIZE} bytes"
+            )
         maintype, subtype = mime_type_for(path)
         message.add_attachment(path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name)
     return message
@@ -87,9 +95,9 @@ def auth_error_message(config: Config, exc: smtplib.SMTPAuthenticationError) -> 
 class SmtpSender:
     """Thin synchronous SMTP wrapper. One connection is reused for a whole batch."""
 
-    def __init__(self, config: Config, timeout: float = 30.0) -> None:
+    def __init__(self, config: Config) -> None:
         self.config = config
-        self.timeout = timeout
+        self.timeout = config.smtp_timeout
         self._smtp: smtplib.SMTP | None = None
 
     def connect(self) -> None:
