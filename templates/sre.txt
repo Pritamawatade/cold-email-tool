@@ -1,0 +1,20 @@
+Subject: Application for {{role}} role at {{company|your company}}
+
+Hi {{name}},
+
+I'm {{sender_name}}, a software engineer with hands-on reliability and observability experience. I'd like to apply for the {{role}} position at {{company|your company}} in {{location}}.
+
+A quick snapshot:
+- Monitoring and alerting with Grafana across metrics, logs and traces (Prometheus, Loki, Elasticsearch)
+- Incident management, alert triage and root-cause analysis with Dynatrace, New Relic and Datadog
+- Linux, Docker, Kubernetes and CI/CD, with Python and Bash automation
+- Building high-availability backend services and REST APIs on AWS and Azure
+
+My resume is attached for more detail. I'd be glad to talk about how I can help keep {{company|your company}}'s systems reliable and observable.
+
+Thank you for your time.
+
+Best regards,
+{{sender_name}}
+{{sender_email}}
+{{sender_phone}}

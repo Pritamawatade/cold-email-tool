@@ -1,0 +1,20 @@
+Subject: Application for {{role}} role at {{company|your company}}
+
+Hi {{name}},
+
+I'm {{sender_name}}, an SAP Test Automation Engineer at IBM working with Worksoft Certify and CTM. I'd like to apply for the {{role}} position at {{company|your company}} in {{location}}.
+
+A quick summary of my experience:
+- Automating end-to-end SAP ECC and Fiori scenarios in Worksoft Certify
+- Building reusable, data-driven Certify processes and parameterised components
+- Running regression, SIT and UAT cycles in CTM with full traceability
+- Collaborating with functional testers and business analysts on scenarios and test data
+
+I've attached my resume for more detail. I'd be glad to discuss how I can support {{company|your company}}'s SAP testing and quality goals.
+
+Thank you for your consideration.
+
+Best regards,
+{{sender_name}}
+{{sender_email}}
+{{sender_phone}}

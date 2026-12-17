@@ -1,0 +1,20 @@
+Subject: Application for {{role}} role at {{company|your company}}
+
+Hi {{name}},
+
+I'm {{sender_name}}, a software engineer with a strong foundation in Linux, networking and automation. I'd like to apply for the {{role}} position at {{company|your company}} in {{location}}.
+
+What I bring:
+- Working knowledge of TCP/IP, HTTP/HTTPS, DNS and TLS/SSL
+- Python, Go and Bash scripting for automation and troubleshooting
+- High-availability backend services, monitoring and CI/CD on Linux
+- Docker, PostgreSQL/MySQL/MongoDB and secure REST/WebSocket APIs
+
+My resume is attached with more detail. I'd be glad to discuss how I can support {{company|your company}}'s network and infrastructure needs.
+
+Thank you for your time.
+
+Best regards,
+{{sender_name}}
+{{sender_email}}
+{{sender_phone}}

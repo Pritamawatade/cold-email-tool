@@ -68,7 +68,14 @@ def test_check_example_project_passes_with_no_problems(tmp_path: Path, capsys, m
     monkeypatch.delenv("COLDMAIL_SMTP_PASSWORD", raising=False)
     shutil.copytree(ROOT / "templates", tmp_path / "templates")
     (tmp_path / "resumes").mkdir()
-    for name in ("mern.pdf", "ai.pdf", "python.pdf"):
+    for name in (
+        "pritam_awatade_software_engineer.pdf",
+        "pritam_awatade_software_tester.pdf",
+        "pritam_awatade_automation_engineer.pdf",
+        "pritam_awatade_dotNet_developer.pdf",
+        "pritam_awatade_network_engineer.pdf",
+        "pritam_awatade_SRE.pdf",
+    ):
         (tmp_path / "resumes" / name).write_bytes(b"%PDF-1.4")
     shutil.copy(ROOT / "contacts.example.csv", tmp_path / "contacts.csv")
     shutil.copy(ROOT / "config.example.toml", tmp_path / "config.toml")
@@ -76,9 +83,14 @@ def test_check_example_project_passes_with_no_problems(tmp_path: Path, capsys, m
     out = capsys.readouterr().out
     assert code == 0, out
     assert "Problems" not in out
-    assert "Summary: ready: 4" in out
-    # aliases from the example config resolve "Python Engineer" to the python role
+    assert "Summary: ready: 12" in out
+    # aliases from the example config resolve the role column to the right template
     assert "python" in out
+    assert "tester" in out
+    assert "automation" in out
+    assert "sre" in out
+    assert "dotnet" in out
+    assert "network" in out
 
 
 def test_preview_by_index_and_email(project: Path, capsys) -> None:

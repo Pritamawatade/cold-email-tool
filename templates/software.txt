@@ -1,0 +1,19 @@
+Subject: Application for {{role}} role at {{company|your company}}
+
+Hi {{name}},
+
+I'm {{sender_name}}, a software engineer at IBM with experience building production full-stack and GenAI applications. I'd like to apply for the {{role}} opening at {{company|your company}} in {{location}}.
+
+What I bring:
+- Full-stack development with TypeScript, Node.js, Python, React and Next.js
+- RAG pipelines, AI agents and tool calling with LangChain and the OpenAI API
+- REST APIs, PostgreSQL and MongoDB, Docker and CI/CD with GitHub Actions
+
+My resume is attached with more detail. I'd welcome a short conversation about how I can contribute to the team at {{company|your company}}.
+
+Thank you for your time.
+
+Best regards,
+{{sender_name}}
+{{sender_email}}
+{{sender_phone}}

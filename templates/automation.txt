@@ -1,0 +1,20 @@
+Subject: Application for {{role}} role at {{company|your company}}
+
+Hi {{name}},
+
+I'm {{sender_name}}, a Test Automation Engineer at IBM focused on Playwright and CI/CD quality gates. I'd like to apply for the {{role}} opening at {{company|your company}} in {{location}}.
+
+What I bring:
+- Playwright (TypeScript) end-to-end suites using the Page Object Model and reusable fixtures
+- API, regression and cross-browser testing with network mocking and trace analysis
+- Parallel runs in GitHub Actions with quality gates and HTML/Allure reports
+- Selenium and Cypress experience, plus LLM-assisted test generation and agentic QA workflows
+
+My resume is attached with the details. I'd welcome a short conversation about improving release confidence at {{company|your company}}.
+
+Thank you for your time.
+
+Best regards,
+{{sender_name}}
+{{sender_email}}
+{{sender_phone}}

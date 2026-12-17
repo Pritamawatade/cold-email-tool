@@ -1,0 +1,20 @@
+Subject: Application for {{role}} role at {{company|your company}}
+
+Hi {{name}},
+
+I'm {{sender_name}}, a software engineer with experience building .NET and full-stack applications. I'd like to apply for the {{role}} opening at {{company|your company}} in {{location}}.
+
+What I can contribute:
+- ASP.NET Core Web APIs, Minimal APIs, Entity Framework Core and SQL Server
+- Clean architecture, CQRS, microservices, JWT authentication and background services
+- C#, Python and TypeScript, with Azure, Docker and CI/CD on GitHub Actions
+- Applied AI features using Azure OpenAI, Semantic Kernel and Microsoft.Extensions.AI
+
+My resume is attached for a fuller picture. I'd welcome the chance to discuss how I can help {{company|your company}} build reliable .NET services.
+
+Thank you for your time.
+
+Best regards,
+{{sender_name}}
+{{sender_email}}
+{{sender_phone}}

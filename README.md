@@ -12,7 +12,7 @@ It is free, runs entirely on your machine, uses only the Python standard library
 
 - **Contacts from CSV or TSV** — `email` and `role` are required; `name`, `company`, `location` and any extra columns are available in templates.
 - **One template per role** — plain-text emails with `{{placeholders}}` and `{{placeholder|fallback}}` defaults.
-- **Right resume per role** — mapped in the config, with an optional per-row `resume` override (single file or several separated by `;`).
+- **Right resume per role** — the software engineer resume for MERN/AI/Python/Java roles, the tester resume for SAP/Worksoft Certify, the automation resume for Selenium/Playwright, plus SRE, .NET and network resumes. All mapped in the config, with an optional per-row `resume` override (single file or several separated by `;`).
 - **Preview everything first** — a two-pane TUI: contact queue on the left, fully rendered email (To, Subject, body, attachments) on the right.
 - **Dry run** — writes the exact messages that would be sent as `.eml` files in `outbox/`, touching neither SMTP nor the sent log. Open them in any mail client to check.
 - **Safe live sending**
@@ -47,7 +47,12 @@ cp config.example.toml config.toml
 cp contacts.example.csv contacts.csv
 
 # 3. Put your resumes where config.toml expects them
-#    resumes/mern.pdf, resumes/ai.pdf, resumes/python.pdf
+#    resumes/pritam_awatade_software_engineer.pdf
+#    resumes/pritam_awatade_software_tester.pdf
+#    resumes/pritam_awatade_automation_engineer.pdf
+#    resumes/pritam_awatade_dotNet_developer.pdf
+#    resumes/pritam_awatade_network_engineer.pdf
+#    resumes/pritam_awatade_SRE.pdf
 
 # 4. Edit config.toml (your name, email, SMTP settings, roles)
 #    Edit contacts.csv (recipients)
@@ -101,6 +106,10 @@ email,name,company,role,location
 hr@acme.example,Priya Sharma,Acme Corp,MERN,Bengaluru
 careers@nova.example,Rahul Verma,Nova Labs,AI,Remote
 hiring@bright.example,Meera Nair,"Bright, Inc.",Python Engineer,Pune
+qa@enterprise.example,Sana Kulkarni,Enterprise Apps,SAP Tester,Pune
+automation@selenium.example,Arjun Rao,Selenium Labs,Playwright,Remote
+sre@cloud.example,Karan Mehta,CloudScale,Site Reliability Engineer,Bengaluru
+dotnet@product.example,Vikram Shah,ProductSoft,.NET Developer,Pune
 ```
 
 | Column | Required | Purpose |
@@ -110,7 +119,7 @@ hiring@bright.example,Meera Nair,"Bright, Inc.",Python Engineer,Pune
 | `name` | recommended | Used for `{{name}}`, the `To:` display name, and the dry-run file name. |
 | `company` | recommended | Used for `{{company}}`. |
 | `location` | recommended | Used for `{{location}}`. |
-| `resume` | optional | Overrides the role's resume list for this row. Relative to the config file's folder; separate multiple files with `;`, e.g. `resumes/mern.pdf; resumes/portfolio.pdf`. |
+| `resume` | optional | Overrides the role's resume list for this row. Relative to the config file's folder; separate multiple files with `;`, e.g. `resumes/pritam_awatade_software_engineer.pdf; resumes/portfolio.pdf`. |
 | anything else | optional | Any other column (e.g. `job_link`, `job_title`, `source`) becomes a placeholder `{{column_name}}`. |
 
 Details:
@@ -119,6 +128,21 @@ Details:
 - Fully blank rows are skipped; cells are trimmed. Extra columns in the header are fine even if no template uses them.
 - Rows with a missing/invalid email or empty role are shown as `error` rows in the TUI, but never block the other rows.
 - Files are read as UTF-8 (a BOM is fine). Quoted fields with commas and Unicode names work.
+
+### Resume mapping
+
+The example config maps the resume files in `resumes/` to role families, so the right variant is attached automatically:
+
+| Role keys / aliases | Template(s) | Resume |
+| --- | --- | --- |
+| `mern`, `ai`, `python`, `software` — MERN, full stack, React, Node, AI/ML, GenAI, Python, backend, Java, developer, SDE | `mern.txt`, `ai.txt`, `python.txt`, `software.txt` | `pritam_awatade_software_engineer.pdf` |
+| `tester` — SAP, SAP Tester, Worksoft, Worksoft Certify, QA, manual/functional testing | `tester.txt` | `pritam_awatade_software_tester.pdf` |
+| `automation` — Selenium, Playwright, test automation, QA automation, SDET | `automation.txt` | `pritam_awatade_automation_engineer.pdf` |
+| `sre` — SRE, site reliability engineer, DevOps, production support, observability | `sre.txt` | `pritam_awatade_SRE.pdf` |
+| `dotnet` — .NET, C#, ASP.NET, dot net developer | `dotnet.txt` | `pritam_awatade_dotNet_developer.pdf` |
+| `network` — network engineer, networking, CCNA, NMS | `network.txt` | `pritam_awatade_network_engineer.pdf` |
+
+`mern`, `ai`, `python` and `software` reuse the software engineer resume but keep role-specific wording in their templates. To attach a different resume for a role, edit its `resumes = [...]` line in `config.toml`; to override the resume for one row, add a `resume` cell to that CSV row.
 
 ---
 
@@ -155,19 +179,19 @@ Rules:
 - **Header safety:** newlines in values are collapsed to spaces in the Subject and display names, so a stray newline in the CSV can't inject headers.
 - Sender placeholders only exist when the key is present and non-empty in `[sender]`; give them a fallback if they're optional.
 
-The repo ships with three ready-to-edit samples: `templates/mern.txt`, `templates/ai.txt`, `templates/python.txt`. Replace the wording with your own — keep it short, specific and honest.
+The repo ships with nine ready-to-edit samples: `templates/mern.txt`, `templates/ai.txt`, `templates/python.txt`, `templates/software.txt`, `templates/tester.txt`, `templates/automation.txt`, `templates/sre.txt`, `templates/dotnet.txt` and `templates/network.txt`. Replace the wording with your own — keep it short, specific and honest.
 
 ### Adding or renaming a role
 
 1. Create `templates/data.txt` (first line `Subject: ...`, placeholders in the body).
-2. Put the resume at `resumes/data.pdf`.
+2. Put the resume at `resumes/pritam_awatade_data_engineer.pdf`.
 3. Add a block to `config.toml`:
 
    ```toml
    [roles.data]
    template = "templates/data.txt"
-   resumes = ["resumes/data.pdf"]
-   aliases = ["data engineer", "data analyst", "analytics"]
+   resumes = ["resumes/pritam_awatade_data_engineer.pdf"]
+   aliases = ["data engineer", "data analyst", "data scientist"]
    ```
 
 4. Use any of `data`, `Data`, `data engineer`, `Data Analyst` in the CSV's `role` column.
@@ -205,9 +229,16 @@ dry_run = true                  # true = live sending locked (safety lock)
 
 [roles.mern]
 template = "templates/mern.txt"
-resumes = ["resumes/mern.pdf"]
+resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
 aliases = ["full stack", "mern stack", "react"]
+
+[roles.tester]
+template = "templates/tester.txt"
+resumes = ["resumes/pritam_awatade_software_tester.pdf"]
+aliases = ["sap", "worksoft certify", "qa"]
 ```
+
+The full set of nine role blocks (software, tester, automation, SRE, .NET, network, MERN, AI, Python) lives in `config.example.toml`.
 
 | Key | Default | Notes |
 | --- | --- | --- |
@@ -352,7 +383,7 @@ coldmail [--config PATH] preview --email someone@example.com
 | `SMTP password is missing` | `export COLDMAIL_SMTP_PASSWORD="..."` or set `[smtp] password` in `config.toml`. |
 | `Could not connect to host:port` | Check network/VPN/firewall and `host`/`port`/`security`. Gmail: `smtp.gmail.com`, `465`, `ssl`. |
 | `role 'X' is unknown` / `unknown role 'X'` | Add a matching `[roles.<key>]` or an alias in `config.toml`. |
-| `resume file not found: ...` | Put the file there or fix the path (relative to the config's folder) / the row's `resume` override. The default Gmail path uses `resumes/mern.pdf`, `resumes/ai.pdf`, `resumes/python.pdf`. |
+| `resume file not found: ...` | Put the file there or fix the path (relative to the config's folder) / the row's `resume` override. The example config expects `resumes/pritam_awatade_software_engineer.pdf`, `..._software_tester.pdf`, `..._automation_engineer.pdf`, `..._dotNet_developer.pdf`, `..._network_engineer.pdf` and `..._SRE.pdf`. |
 | `template uses {{job_link}} but no value is available` | Add the column to the contacts file, set the value in `[sender]`, or use a fallback: `{{job_link|https://...}}`. |
 | `the first non-empty line must be 'Subject: ...'` | Fix the template: its first non-empty line must start with `Subject:`. |
 | A placeholder shows blank + yellow warning | That cell is empty and the template has no fallback → add the value or write `{{company|your company}}`. |
@@ -382,7 +413,7 @@ coldmail/
   tui.py         # Textual app: queue table, preview pane, confirm/info/progress modals
   app.tcss       # TUI stylesheet
   cli.py         # `coldmail [tui|check|preview]`
-templates/       # sample email templates (mern, ai, python)
+templates/       # sample email templates (mern, ai, python, software, tester, automation, sre, dotnet, network)
 resumes/         # your resumes live here (gitignored except .gitkeep)
 config.example.toml
 contacts.example.csv

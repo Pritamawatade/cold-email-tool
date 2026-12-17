@@ -28,20 +28,95 @@ github = "https://github.com/yourhandle"
 delay_seconds = 20                 # pause between live sends; dry runs have no delay
 dry_run = true                     # true = live sending is locked (safety). Set to false when ready.
 
-# Map the `role` column in your contacts file to a template and resume(s).
-# Matching is case-insensitive; `aliases` lets you use other spellings in the CSV.
-# The template path is relative to this config file; resume paths are too.
+# ---------------------------------------------------------------------------
+# Role -> template + resume mapping
+#
+# The `role` column in contacts.csv is matched case-insensitively against a
+# role key or one of its aliases. Each role points at one template and one or
+# more resumes (paths are relative to this config file).
+#
+# Software engineer resume: MERN, AI, Python, Java/general software roles
+# Tester resume:            SAP, Worksoft Certify, QA/manual testing roles
+# Automation resume:        Selenium, Playwright, SDET/test automation roles
+# SRE resume:               site reliability, DevOps, production support roles
+# .NET resume:              .NET, C#, ASP.NET roles
+# Network resume:           network engineer / networking roles
+# ---------------------------------------------------------------------------
+
 [roles.mern]
 template = "templates/mern.txt"
-resumes = ["resumes/mern.pdf"]
-aliases = ["full stack", "mern stack", "react"]
+resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
+aliases = [
+  "full stack", "mern stack", "react", "react developer",
+  "node", "node.js", "nodejs", "full stack developer", "full-stack developer",
+]
 
 [roles.ai]
 template = "templates/ai.txt"
-resumes = ["resumes/ai.pdf"]
-aliases = ["ai engineer", "ml", "ml engineer", "machine learning"]
+resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
+aliases = [
+  "ai engineer", "ml", "ml engineer", "machine learning",
+  "machine learning engineer", "genai", "generative ai",
+  "applied ai", "ai/ml", "artificial intelligence",
+]
 
 [roles.python]
 template = "templates/python.txt"
-resumes = ["resumes/python.pdf"]
-aliases = ["python engineer", "python developer", "backend"]
+resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
+aliases = [
+  "python engineer", "python developer", "backend", "backend developer",
+  "django", "fastapi",
+]
+
+[roles.software]
+template = "templates/software.txt"
+resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
+aliases = [
+  "software engineer", "software developer", "developer", "sde",
+  "java", "java developer", "application developer", "programmer",
+]
+
+[roles.tester]
+template = "templates/tester.txt"
+resumes = ["resumes/pritam_awatade_software_tester.pdf"]
+aliases = [
+  "sap", "sap tester", "sap testing", "sap test automation",
+  "worksoft", "worksoft certify", "certify",
+  "qa", "quality assurance", "manual tester", "manual testing",
+  "functional tester", "functional testing", "sap qa",
+]
+
+[roles.automation]
+template = "templates/automation.txt"
+resumes = ["resumes/pritam_awatade_automation_engineer.pdf"]
+aliases = [
+  "automation", "automation engineer", "automation testing",
+  "test automation", "test automation engineer", "automation test engineer",
+  "qa automation", "qa automation engineer", "selenium", "selenium automation",
+  "playwright", "playwright automation", "sdet", "sdet automation",
+]
+
+[roles.sre]
+template = "templates/sre.txt"
+resumes = ["resumes/pritam_awatade_SRE.pdf"]
+aliases = [
+  "sre", "site reliability engineer", "site reliability", "reliability engineer",
+  "devops", "devops engineer", "production support", "observability",
+  "monitoring engineer", "platform engineer",
+]
+
+[roles.dotnet]
+template = "templates/dotnet.txt"
+resumes = ["resumes/pritam_awatade_dotNet_developer.pdf"]
+aliases = [
+  "dotnet", "dot net", "dotnet developer", "dot net developer", "dotnet engineer",
+  ".net", ".net developer", "c#", "c# developer", "asp.net", "asp.net core",
+]
+
+[roles.network]
+template = "templates/network.txt"
+resumes = ["resumes/pritam_awatade_network_engineer.pdf"]
+aliases = [
+  "network", "network engineer", "networking", "network administrator",
+  "network support", "network support engineer", "ccna", "nms",
+]

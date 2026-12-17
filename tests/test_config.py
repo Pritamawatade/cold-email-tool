@@ -13,18 +13,56 @@ def test_example_config_is_valid_and_free_of_problems(tmp_path: Path, monkeypatc
     monkeypatch.delenv("COLDMAIL_SMTP_PASSWORD", raising=False)
     shutil.copytree(ROOT / "templates", tmp_path / "templates")
     (tmp_path / "resumes").mkdir()
-    for name in ("mern.pdf", "ai.pdf", "python.pdf"):
+    for name in (
+        "pritam_awatade_software_engineer.pdf",
+        "pritam_awatade_software_tester.pdf",
+        "pritam_awatade_automation_engineer.pdf",
+        "pritam_awatade_dotNet_developer.pdf",
+        "pritam_awatade_network_engineer.pdf",
+        "pritam_awatade_SRE.pdf",
+    ):
         (tmp_path / "resumes" / name).write_bytes(b"%PDF-1.4")
     shutil.copy(ROOT / "contacts.example.csv", tmp_path / "contacts.csv")
     shutil.copy(ROOT / "config.example.toml", tmp_path / "config.toml")
 
     config = load_config(tmp_path / "config.toml")
     assert config.problems == []
-    assert set(config.roles) == {"mern", "ai", "python"}
+    assert set(config.roles) == {
+        "mern",
+        "ai",
+        "python",
+        "software",
+        "tester",
+        "automation",
+        "sre",
+        "dotnet",
+        "network",
+    }
+    expected_resume = {
+        "mern": "pritam_awatade_software_engineer.pdf",
+        "ai": "pritam_awatade_software_engineer.pdf",
+        "python": "pritam_awatade_software_engineer.pdf",
+        "software": "pritam_awatade_software_engineer.pdf",
+        "tester": "pritam_awatade_software_tester.pdf",
+        "automation": "pritam_awatade_automation_engineer.pdf",
+        "sre": "pritam_awatade_SRE.pdf",
+        "dotnet": "pritam_awatade_dotNet_developer.pdf",
+        "network": "pritam_awatade_network_engineer.pdf",
+    }
+    for role_key, resume_name in expected_resume.items():
+        assert [path.name for path in config.roles[role_key].resumes] == [resume_name]
     assert config.role_for("mern").key == "mern"
     assert config.role_for("MERN").key == "mern"
     assert config.role_for("Python Engineer").key == "python"
     assert config.role_for("  python developer ").key == "python"
+    assert config.role_for("SAP Tester").key == "tester"
+    assert config.role_for("Worksoft Certify").key == "tester"
+    assert config.role_for("Playwright").key == "automation"
+    assert config.role_for("Selenium").key == "automation"
+    assert config.role_for("Site Reliability Engineer").key == "sre"
+    assert config.role_for(".NET Developer").key == "dotnet"
+    assert config.role_for("Network Engineer").key == "network"
+    assert config.role_for("Java Developer").key == "software"
     assert config.role_for("cobol") is None
     assert config.dry_run is True
     assert config.smtp_password is None

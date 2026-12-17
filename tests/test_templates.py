@@ -95,20 +95,17 @@ def test_sanitize_header() -> None:
 
 
 def test_sample_templates_render_cleanly_with_example_contacts() -> None:
+    from coldmail.config import load_config
     from coldmail.contacts import load_contacts
 
     contacts = load_contacts(ROOT / "contacts.example.csv")
     assert contacts.problems == []
-    sender = {
-        "sender_name": "Your Name",
-        "sender_email": "you@gmail.com",
-        "sender_phone": "+91 90000 00000",
-    }
-    role_templates = {"mern": "mern.txt", "ai": "ai.txt", "python": "python.txt"}
-    aliases = {"Python Engineer": "python"}
+    config = load_config(ROOT / "config.example.toml")
+    sender = config.sender_context()
     for contact in contacts.contacts:
-        role = aliases.get(contact.role_raw, contact.role_raw.lower())
-        tpl = load_template(ROOT / "templates" / role_templates[role])
+        role = config.role_for(contact.role_raw)
+        assert role is not None, contact.role_raw
+        tpl = load_template(role.template)
         subject, body, unresolved, empty = render_template(tpl, {**sender, **contact.fields})
         assert unresolved == [], contact.email
         assert empty == [], contact.email
