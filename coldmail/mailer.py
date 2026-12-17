@@ -22,6 +22,7 @@ _EXTRA_TYPES = {
     ".jpeg": "image/jpeg",
 }
 
+
 class FatalSendError(Exception):
     """An error that should stop the whole batch (bad login, cannot connect, ...)."""
 
@@ -59,15 +60,18 @@ def build_message(rendered: RenderedEmail, config: Config) -> EmailMessage:
     domain = sender_email.partition("@")[2] or "localhost"
     message["Message-ID"] = make_msgid(domain=domain)
     message.set_content(rendered.body)
+    total_size = 0
     for path in rendered.attachments:
         # Security: validate attachment size before reading into memory
         try:
             size = path.stat().st_size
         except OSError as exc:
             raise FatalSendError(f"Cannot stat attachment {path}: {exc}") from None
-        if size > MAX_ATTACHMENT_SIZE:
+        total_size += size
+        if total_size > MAX_ATTACHMENT_SIZE:
             raise FatalSendError(
-                f"Attachment {path.name} ({size} bytes) exceeds maximum allowed size of {MAX_ATTACHMENT_SIZE} bytes"
+                f"Attachments exceed the maximum allowed total size of {MAX_ATTACHMENT_SIZE} bytes "
+                f"(reached {total_size} bytes at {path.name})"
             )
         maintype, subtype = mime_type_for(path)
         message.add_attachment(path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name)
@@ -76,8 +80,8 @@ def build_message(rendered: RenderedEmail, config: Config) -> EmailMessage:
 
 def write_eml(rendered: RenderedEmail, config: Config, outbox_dir: Path, *, index: int = 0) -> Path:
     """Write the exact message that would be sent as a .eml file and return its path."""
-    outbox_dir.mkdir(parents=True, exist_ok=True)
     message = build_message(rendered, config)
+    outbox_dir.mkdir(parents=True, exist_ok=True)
     name = f"{index:03d}_{_slug(rendered)}.eml" if index else f"{_slug(rendered)}.eml"
     path = outbox_dir / name
     path.write_bytes(message.as_bytes())

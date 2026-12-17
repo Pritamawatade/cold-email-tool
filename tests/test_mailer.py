@@ -89,6 +89,13 @@ def test_build_message_sanitizes_header_injection(project: Path) -> None:
     assert "\n" not in name and "\r" not in name
 
 
+def test_build_message_rejects_attachments_over_the_total_limit(project: Path, monkeypatch) -> None:
+    config = load_config(project / "config.toml")
+    monkeypatch.setattr("coldmail.mailer.MAX_ATTACHMENT_SIZE", 5)
+    with pytest.raises(FatalSendError, match="maximum allowed total size"):
+        build_message(make_rendered(project), config)
+
+
 def test_write_eml_creates_parseable_unicode_message(project: Path) -> None:
     config = load_config(project / "config.toml")
     rendered = make_rendered(
@@ -121,6 +128,7 @@ def test_smtp_sender_ssl_connect_and_login(project: Path, fake_smtp: dict) -> No
     sender.connect()
     instance = fake_smtp["instances"][0]
     assert (instance.host, instance.port) == ("smtp.test", 465)
+    assert instance.timeout == 30.0
     assert instance.login_args == ("me@test.test", "app-password")
     assert instance.starttls_called is False
 
@@ -133,6 +141,16 @@ def test_smtp_sender_ssl_connect_and_login(project: Path, fake_smtp: dict) -> No
     assert instance.quit_called is True
     with pytest.raises(FatalSendError, match="Not connected"):
         sender.send(build_message(rendered, config), rendered.to_email)
+
+
+def test_smtp_sender_uses_configured_timeout(project: Path, fake_smtp: dict) -> None:
+    config = load_config(project / "config.toml")
+    config.smtp_timeout = 7.5
+    sender = SmtpSender(config)
+    assert sender.timeout == 7.5
+    sender.connect()
+    assert fake_smtp["instances"][0].timeout == 7.5
+    sender.close()
 
 
 def test_smtp_sender_starttls(project: Path, fake_smtp: dict) -> None:

@@ -241,3 +241,25 @@ def test_dry_run_cancel(project: Path, fake_smtp: dict) -> None:
     assert outcome.cancelled is True
     assert [r.email for r in outcome.results] == ["hr@acme.test"]
     assert len(list((project / "outbox").glob("*.eml"))) == 1
+
+
+def test_dry_run_reports_oversized_attachment_as_failed_row(project: Path, fake_smtp: dict, monkeypatch) -> None:
+    config, queue = setup(project)
+    # Simulate a file that grew past the limit after the queue was built.
+    monkeypatch.setattr("coldmail.mailer.MAX_ATTACHMENT_SIZE", 5)
+    events: list[tuple[str, str]] = []
+    outcome = run_batch(
+        config,
+        queue.selected_items(),
+        dry_run=True,
+        on_progress=lambda c, status, detail: events.append((c.email, status)),
+    )
+    assert outcome.fatal_error is None
+    assert [(r.email, r.ok, r.status) for r in outcome.results] == [
+        ("hr@acme.test", False, "failed"),
+        ("careers@nova.test", False, "failed"),
+    ]
+    assert all("maximum allowed total size" in r.detail for r in outcome.results)
+    assert ("hr@acme.test", "failed") in events
+    assert fake_smtp["instances"] == []
+    assert not list((project / "outbox").glob("*.eml"))
