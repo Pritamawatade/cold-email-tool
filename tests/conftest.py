@@ -68,6 +68,7 @@ def fake_smtp(monkeypatch: pytest.MonkeyPatch) -> dict:
                 raise state["connect_error"]
             self.host = host
             self.port = port
+            self.timeout = timeout
             self.sent = []
             self.login_args = None
             self.quit_called = False

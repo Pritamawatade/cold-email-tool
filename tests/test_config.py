@@ -127,7 +127,7 @@ def test_bad_values_become_problems(project: Path) -> None:
     (project / "config.toml").write_text(
         "[smtp]\nhost = 123\nsecurity = \"carrier-pigeon\"\nport = -5\npassword = 7\n\n"
         "[sender]\nname = \"Me\"\nemail = \"me@test.test\"\n\n"
-        "[sending]\ndelay_seconds = -1\ndry_run = \"yes\"\n\n"
+        "[sending]\ndelay_seconds = -1\nsmtp_timeout = 0\ndry_run = \"yes\"\n\n"
         "[roles.mern]\ntemplate = 5\nresumes = \"not-a-list\"\naliases = [1, 2]\n\n"
         "[roles.ai]\ntemplate = \"templates/ai.txt\"\nresumes = []\n",
         encoding="utf-8",
@@ -139,6 +139,7 @@ def test_bad_values_become_problems(project: Path) -> None:
     assert "[smtp] port must be an integer" in blob
     assert "[smtp] password must be a string" in blob
     assert "[sending] delay_seconds must be a number" in blob
+    assert "[sending] smtp_timeout must be a number > 0" in blob
     assert "[sending] dry_run must be true or false" in blob
     assert "[roles.mern] `template` is required" in blob
     assert "[roles.mern] `resumes` must be a list" in blob
@@ -148,7 +149,20 @@ def test_bad_values_become_problems(project: Path) -> None:
     assert config.smtp_security == "ssl"
     assert config.smtp_port == 465
     assert config.delay_seconds == 20.0
+    assert config.smtp_timeout == 30.0
     assert config.dry_run is True
+
+
+def test_smtp_timeout_can_be_configured(project: Path) -> None:
+    (project / "config.toml").write_text(
+        (project / "config.toml").read_text(encoding="utf-8").replace(
+            "delay_seconds = 0", "delay_seconds = 0\nsmtp_timeout = 12.5"
+        ),
+        encoding="utf-8",
+    )
+    config = load_config(project / "config.toml")
+    assert config.problems == []
+    assert config.smtp_timeout == 12.5
 
 
 def test_alias_collision_between_roles_is_reported(project: Path) -> None:

@@ -5,39 +5,45 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def load_entries(path: Path) -> list[dict[str, Any]]:
+def _iter_entries(path: Path) -> Iterator[dict[str, Any]]:
     if not path.is_file():
-        return []
-    entries: list[dict[str, Any]] = []
+        return
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        handle = path.open(encoding="utf-8")
     except OSError:
-        return []
-    for line in lines:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            entry = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(entry, dict):
-            entries.append(entry)
-    return entries
+        return
+    try:
+        with handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(entry, dict):
+                    yield entry
+    except OSError:
+        return
+
+
+def load_entries(path: Path) -> list[dict[str, Any]]:
+    return list(_iter_entries(path))
 
 
 def sent_emails(path: Path) -> set[str]:
     """Lower-cased addresses that were sent successfully at least once."""
     return {
         str(entry.get("email", "")).strip().lower()
-        for entry in load_entries(path)
+        for entry in _iter_entries(path)
         if entry.get("status") == "sent" and entry.get("email")
     }
 

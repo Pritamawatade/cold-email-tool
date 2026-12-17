@@ -127,6 +127,8 @@ Details:
 - Header names are normalised: lower-cased, spaces/hyphens → underscores (`Job Link` → `job_link`). A duplicate header column is ignored with a warning.
 - Fully blank rows are skipped; cells are trimmed. Extra columns in the header are fine even if no template uses them.
 - Rows with a missing/invalid email or empty role are shown as `error` rows in the TUI, but never block the other rows.
+- For safety, a per-row `resume` override must resolve **inside the project folder** (the folder containing `config.toml`); absolute paths or `../` paths outside it are rejected as row errors.
+- Attachments are limited to 25 MB total per email (checked before anything is sent or written to the outbox).
 - Files are read as UTF-8 (a BOM is fine). Quoted fields with commas and Unicode names work.
 
 ### Resume mapping
@@ -225,6 +227,7 @@ github = "https://github.com/you"  # optional -> {{sender_github}}
 
 [sending]
 delay_seconds = 20              # pause between live sends (dry runs have no delay)
+smtp_timeout = 30               # SMTP connection timeout in seconds
 dry_run = true                  # true = live sending locked (safety lock)
 
 [roles.mern]
@@ -254,12 +257,13 @@ The full set of nine role blocks (software, tester, automation, SRE, .NET, netwo
 | `[sender] email` | — | `From:` address and `{{sender_email}}`. Keep it the same as the Gmail account (or a verified "Send mail as" alias). |
 | `[sender] <key>` | — | Any extra key becomes `{{sender_<key>}}`. Non-string values are ignored. |
 | `[sending] delay_seconds` | `20` | Seconds between live sends (not after the last one). `0` disables pacing. |
+| `[sending] smtp_timeout` | `30` | SMTP connection timeout in seconds; must be finite and greater than zero. |
 | `[sending] dry_run` | `true` | **Safety lock**: while `true`, the TUI's "Send live" explains how to unlock and refuses to send. Dry run always works. |
 | `[roles.<key>] template` | — | Path to the template file. |
 | `[roles.<key>] resumes` | — | One or more resume files attached to every contact of this role (unless the row's `resume` column overrides it). |
 | `[roles.<key>] aliases` | `[]` | Extra case-insensitive names accepted in the CSV's `role` column. |
 
-Config values are validated: wrong types, invalid security mode/port, missing role sections or aliases shared by two roles become problems listed by `coldmail check` and in the TUI's yellow problem bar. When something is invalid, sensible safe defaults are used (`ssl`, port 465, `dry_run = true`, 20s delay).
+Config values are validated: wrong types, invalid security mode/port, missing role sections or aliases shared by two roles become problems listed by `coldmail check` and in the TUI's yellow problem bar. When something is invalid, sensible safe defaults are used (`ssl`, port 465, `dry_run = true`, 20s delay, 30s SMTP timeout).
 
 ### Unlocking live sending
 
@@ -385,6 +389,7 @@ coldmail [--config PATH] preview --email someone@example.com
 | `role 'X' is unknown` / `unknown role 'X'` | Add a matching `[roles.<key>]` or an alias in `config.toml`. |
 | `resume file not found: ...` | Put the file there or fix the path (relative to the config's folder) / the row's `resume` override. The example config expects `resumes/pritam_awatade_software_engineer.pdf`, `..._software_tester.pdf`, `..._automation_engineer.pdf`, `..._dotNet_developer.pdf`, `..._network_engineer.pdf` and `..._SRE.pdf`. |
 | `template uses {{job_link}} but no value is available` | Add the column to the contacts file, set the value in `[sender]`, or use a fallback: `{{job_link|https://...}}`. |
+| `attachments total ... over the 25 MB limit` | The resume (or all files together) is too large. Use a smaller PDF, or attach a link instead. |
 | `the first non-empty line must be 'Subject: ...'` | Fix the template: its first non-empty line must start with `Subject:`. |
 | A placeholder shows blank + yellow warning | That cell is empty and the template has no fallback → add the value or write `{{company|your company}}`. |
 | Row shows `sent` but nothing arrived | Check spam and the Gmail "Sent" folder. `coldmail check` shows how many addresses are recorded as sent; the per-address details are in `sent_log.jsonl` (delete a `"sent"` line to allow re-sending). |

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from .config import Config, resolve_path
+from .config import Config, MAX_ATTACHMENT_SIZE, resolve_path
 from .contacts import Contact, load_contacts
 from .mailer import (
     FatalSendError,
@@ -125,7 +125,16 @@ def build_queue(config: Config) -> Queue:
             continue
 
         if contact.resume_override:
-            attachments = [resolve_path(config.base_dir, value) for value in contact.resume_override]
+            try:
+                attachments = [
+                    resolve_path(config.base_dir, value, restrict_to_base=True)
+                    for value in contact.resume_override
+                ]
+            except ValueError as exc:
+                contact.status = "error"
+                contact.status_detail = str(exc)
+                contact.selected = False
+                continue
         else:
             attachments = list(role.resumes)
         if not attachments:
@@ -138,6 +147,22 @@ def build_queue(config: Config) -> Queue:
             names = ", ".join(display_path(path, config.base_dir) for path in missing_files)
             contact.status = "error"
             contact.status_detail = f"resume file not found: {names}"
+            contact.selected = False
+            continue
+        try:
+            attachment_bytes = sum(path.stat().st_size for path in attachments)
+        except OSError as exc:
+            contact.status = "error"
+            contact.status_detail = f"could not read resume file: {exc}"
+            contact.selected = False
+            continue
+        if attachment_bytes > MAX_ATTACHMENT_SIZE:
+            limit_mb = MAX_ATTACHMENT_SIZE // (1024 * 1024)
+            contact.status = "error"
+            contact.status_detail = (
+                f"attachments total {attachment_bytes / (1024 * 1024):.1f} MB, "
+                f"over the {limit_mb} MB limit"
+            )
             contact.selected = False
             continue
 
@@ -223,6 +248,11 @@ def run_batch(
             progress(contact, "sending", "writing preview…")
             try:
                 path = write_eml(contact.rendered, config, config.outbox_dir, index=contact.index)
+            except FatalSendError as exc:
+                detail = str(exc)
+                progress(contact, "failed", detail)
+                outcome.results.append(SendResult(contact.index, contact.email, contact.name, False, "failed", detail))
+                continue
             except OSError as exc:
                 detail = f"could not write preview: {exc}"
                 progress(contact, "failed", detail)

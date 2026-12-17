@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import tomllib
 from dataclasses import dataclass, field
@@ -12,14 +13,27 @@ PASSWORD_ENV = "COLDMAIL_SMTP_PASSWORD"
 SECURITY_MODES = ("ssl", "starttls", "none")
 DEFAULT_PORTS = {"ssl": 465, "starttls": 587, "none": 25}
 
+# Security: maximum allowed attachment size (25 MB, typical SMTP limit)
+MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024
+
 
 class ConfigError(Exception):
     """The config file is missing or cannot be parsed at all."""
 
 
-def resolve_path(base_dir: Path, value: str) -> Path:
+def resolve_path(base_dir: Path, value: str, *, restrict_to_base: bool = False) -> Path:
+    """Resolve a path relative to base_dir, optionally rejecting paths outside it."""
     path = Path(value).expanduser()
-    return path if path.is_absolute() else (base_dir / path)
+    if path.is_absolute():
+        resolved = path.resolve()
+    else:
+        resolved = (base_dir / path).resolve()
+    if restrict_to_base:
+        try:
+            resolved.relative_to(base_dir.resolve())
+        except ValueError:
+            raise ValueError(f"Path {value!r} resolves outside the config directory") from None
+    return resolved
 
 
 @dataclass(frozen=True)
@@ -47,6 +61,7 @@ class Config:
     smtp_username: str = ""
     smtp_password: str | None = None
     password_source: str = "missing"
+    smtp_timeout: float = 30.0
     from_name: str = ""
     from_email: str = ""
     delay_seconds: float = 20.0
@@ -162,9 +177,23 @@ def load_config(path: Path | str) -> Config:
 
     sending = table("sending")
     raw_delay = sending.get("delay_seconds", 20)
-    if isinstance(raw_delay, bool) or not isinstance(raw_delay, (int, float)) or raw_delay < 0:
+    if (
+        isinstance(raw_delay, bool)
+        or not isinstance(raw_delay, (int, float))
+        or not math.isfinite(raw_delay)
+        or raw_delay < 0
+    ):
         problems.append(f"[sending] delay_seconds must be a number >= 0 (got {raw_delay!r})")
         raw_delay = 20
+    raw_timeout = sending.get("smtp_timeout", 30)
+    if (
+        isinstance(raw_timeout, bool)
+        or not isinstance(raw_timeout, (int, float))
+        or not math.isfinite(raw_timeout)
+        or raw_timeout <= 0
+    ):
+        problems.append(f"[sending] smtp_timeout must be a number > 0 (got {raw_timeout!r})")
+        raw_timeout = 30
     raw_dry = sending.get("dry_run", True)
     if not isinstance(raw_dry, bool):
         problems.append(f"[sending] dry_run must be true or false (got {raw_dry!r})")
@@ -244,6 +273,7 @@ def load_config(path: Path | str) -> Config:
         smtp_username=smtp_username,
         smtp_password=smtp_password,
         password_source=password_source,
+        smtp_timeout=float(raw_timeout),
         from_name=from_name,
         from_email=from_email,
         delay_seconds=float(raw_delay),

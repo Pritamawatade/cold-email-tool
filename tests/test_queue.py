@@ -220,3 +220,32 @@ def test_template_with_missing_optional_column_via_explicit_override(project: Pa
     # resume column absent everywhere is fine (falls back to the role's resume list)
     queue = build_queue(load_config(project / "config.toml"))
     assert all(c.status == "ready" for c in queue.contacts)
+
+
+def test_resume_override_cannot_escape_the_project_directory(project: Path) -> None:
+    outside = project.parent / f"{project.name}-outside.pdf"
+    outside.write_bytes(b"%PDF outside")
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location,resume\n"
+        f"a@x.test,A,Acme,MERN,Remote,{outside}\n"
+        "b@x.test,B,Acme,MERN,Remote,../escape.pdf\n"
+        "c@x.test,C,Acme,MERN,Remote,resumes/mern.pdf\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    contacts = by_email(queue)
+    for email in ("a@x.test", "b@x.test"):
+        assert contacts[email].status == "error"
+        assert "outside the config directory" in contacts[email].status_detail
+        assert contacts[email].selected is False
+    assert contacts["c@x.test"].status == "ready"
+    assert contacts["c@x.test"].rendered.attachments == (project / "resumes" / "mern.pdf",)
+
+
+def test_oversized_attachments_become_row_errors(project: Path, monkeypatch) -> None:
+    monkeypatch.setattr("coldmail.service.MAX_ATTACHMENT_SIZE", 5)
+    queue = build_queue(load_config(project / "config.toml"))
+    assert [(c.status, c.rendered) for c in queue.contacts] == [("error", None), ("error", None)]
+    assert all("over the" in c.status_detail and "limit" in c.status_detail for c in queue.contacts)
+    assert all(c.selected is False for c in queue.contacts)
+    assert queue.selected_items() == []

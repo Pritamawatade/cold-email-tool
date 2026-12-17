@@ -26,6 +26,7 @@ github = "https://github.com/yourhandle"
 
 [sending]
 delay_seconds = 20                 # pause between live sends; dry runs have no delay
+smtp_timeout = 30                  # SMTP connection timeout in seconds
 dry_run = true                     # true = live sending is locked (safety). Set to false when ready.
 
 # ---------------------------------------------------------------------------
