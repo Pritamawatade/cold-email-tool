@@ -10,6 +10,7 @@ build/
 
 # Personal data — never commit these
 config.toml
+.env
 contacts.csv
 contacts.tsv
 sent_log.jsonl
