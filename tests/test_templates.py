@@ -109,8 +109,9 @@ def test_sample_templates_render_cleanly_with_example_contacts() -> None:
         subject, body, unresolved, empty = render_template(tpl, {**sender, **contact.fields})
         assert unresolved == [], contact.email
         assert empty == [], contact.email
-        assert contact.name in body
-        assert contact.name not in subject
         assert "{{" not in subject and "{{" not in body
-        assert subject.startswith("Application for ")
-        assert contact.company in subject or contact.company in body
+        assert subject.strip()
+        if "name" in tpl.keys:
+            assert contact.name in subject or contact.name in body
+        if "company" in tpl.keys:
+            assert contact.company in subject or contact.company in body

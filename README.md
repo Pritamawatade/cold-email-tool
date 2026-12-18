@@ -423,8 +423,10 @@ resumes/         # your resumes live here (gitignored except .gitkeep)
 config.example.toml
 contacts.example.csv
 tests/           # pytest suite (unit + fake-SMTP batch tests + TUI/CLI tests)
-docs/            # screenshot used in this README
+docs/            # screenshot, ARCHITECTURE.md (internals contract), CONVERSATION_SUMMARY.md (history)
 ```
+
+Agent guidance: read `AGENTS.md` and `docs/ARCHITECTURE.md` before changing code; `AGENTS.md` lists hard rules, commands, current state, and common tasks.
 
 Design notes:
 

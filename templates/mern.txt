@@ -1,6 +1,6 @@
 Subject: Immediate joiner as MERN stack developer in {{location}}
 
-Hi Team,
+Hi {{name}},
 
 I saw on LinkedIn that you are hiring for the position of MERN developer in your organization.
 
