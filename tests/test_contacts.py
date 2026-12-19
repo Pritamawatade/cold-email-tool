@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from coldmail.contacts import is_valid_email, load_contacts, normalize_header
+from coldmail.contacts import append_contact, is_valid_email, load_contacts, normalize_header
 
 
 def test_header_normalization() -> None:
@@ -142,3 +142,76 @@ def test_oversized_csv_field_reports_problem_instead_of_crashing(tmp_path: Path)
     result = load_contacts(path)
     assert result.contacts == []
     assert any("Cannot parse contacts file" in problem for problem in result.problems)
+
+
+def test_append_contact_creates_csv_with_standard_columns(tmp_path: Path) -> None:
+    path = tmp_path / "contacts.csv"
+
+    append_contact(
+        path,
+        {
+            "email": "new@example.com",
+            "role": "MERN",
+            "company": "Example, Inc.",
+            "skills": "React; TypeScript",
+        },
+    )
+
+    result = load_contacts(path)
+    assert result.problems == []
+    assert result.headers == [
+        "email",
+        "name",
+        "company",
+        "role",
+        "location",
+        "skills",
+        "job_link",
+        "source",
+        "resume",
+    ]
+    assert len(result.contacts) == 1
+    assert result.contacts[0].email == "new@example.com"
+    assert result.contacts[0].company == "Example, Inc."
+    assert result.contacts[0].fields["skills"] == "React; TypeScript"
+
+
+def test_append_contact_preserves_existing_rows_and_adds_missing_columns(tmp_path: Path) -> None:
+    path = tmp_path / "contacts.csv"
+    path.write_text("Email,Role,Notes\nexisting@example.com,AI,keep this\n", encoding="utf-8")
+
+    append_contact(path, {"email": "new@example.com", "role": "MERN", "name": "New Recruiter"})
+
+    result = load_contacts(path)
+    assert result.problems == []
+    assert len(result.contacts) == 2
+    assert result.contacts[0].email == "existing@example.com"
+    assert result.contacts[0].fields["notes"] == "keep this"
+    assert result.contacts[1].name == "New Recruiter"
+
+
+def test_append_contact_rejects_duplicate_without_changing_file(tmp_path: Path) -> None:
+    path = tmp_path / "contacts.csv"
+    original = "email,role\nExisting@Example.com,MERN\n"
+    path.write_text(original, encoding="utf-8")
+
+    try:
+        append_contact(path, {"email": "existing@example.com", "role": "AI"})
+    except ValueError as exc:
+        assert "already in the contacts file" in str(exc)
+    else:
+        raise AssertionError("Expected duplicate contact to be rejected")
+
+    assert path.read_text(encoding="utf-8") == original
+
+
+def test_append_contact_quotes_skill_delimiters_in_semicolon_csv(tmp_path: Path) -> None:
+    path = tmp_path / "contacts.txt"
+    path.write_text("email;role\n", encoding="utf-8")
+
+    append_contact(path, {"email": "new@example.com", "role": "MERN", "skills": "React; TypeScript"})
+
+    result = load_contacts(path)
+    assert result.problems == []
+    assert result.delimiter == ";"
+    assert result.contacts[0].fields["skills"] == "React; TypeScript"

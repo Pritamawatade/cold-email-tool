@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import re
+import stat
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -168,3 +171,89 @@ def load_contacts(path: Path) -> ContactFile:
     if not contacts:
         problems.append("Contacts file has a header but no contact rows.")
     return ContactFile(path=path, headers=headers, contacts=contacts, problems=problems, delimiter=delimiter)
+
+
+def append_contact(path: Path, fields: dict[str, str]) -> None:
+    email = fields.get("email", "").strip()
+    if not is_valid_email(email):
+        raise ValueError("email is not a valid address")
+
+    standard_columns = ("email", "name", "company", "role", "location", "skills", "job_link", "source", "resume")
+    delimiter = "\t" if path.suffix.lower() in (".tsv", ".tab") else ","
+    rows: list[list[str]] = []
+    original_mode: int | None = None
+
+    if path.exists():
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+            original_mode = stat.S_IMODE(path.stat().st_mode)
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"contacts file is not valid UTF-8: {exc}") from None
+        except OSError as exc:
+            raise ValueError(f"cannot read contacts file: {exc}") from None
+
+        delimiter = _detect_delimiter(path, text[:8192])
+        try:
+            rows = [
+                row
+                for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
+                if any(cell.strip() for cell in row)
+            ]
+        except csv.Error as exc:
+            raise ValueError(f"cannot parse contacts file: {exc}") from None
+
+    if rows:
+        raw_headers = rows[0]
+        normalized_headers = [normalize_header(header) for header in raw_headers]
+        named_headers = [header for header in normalized_headers if header]
+        if len(named_headers) != len(set(named_headers)):
+            raise ValueError("contacts file has duplicate normalized column names; fix its header before adding rows")
+        missing = [column for column in REQUIRED_COLUMNS if column not in normalized_headers]
+        if missing:
+            raise ValueError(f"contacts file is missing required column(s): {', '.join(missing)}")
+        widest_row = max((len(row) for row in rows), default=len(raw_headers))
+        raw_headers.extend([""] * (widest_row - len(raw_headers)))
+        normalized_headers.extend([""] * (widest_row - len(normalized_headers)))
+        for column in standard_columns:
+            if column not in normalized_headers:
+                raw_headers.append(column)
+                normalized_headers.append(column)
+        email_index = normalized_headers.index("email")
+        for row in rows[1:]:
+            existing_email = row[email_index].strip() if email_index < len(row) else ""
+            if existing_email.lower() == email.lower():
+                raise ValueError(f"{email} is already in the contacts file")
+    else:
+        raw_headers = list(standard_columns)
+        normalized_headers = list(standard_columns)
+        rows.append(raw_headers)
+
+    new_row = [""] * len(raw_headers)
+    for column, value in fields.items():
+        normalized = normalize_header(column)
+        if normalized in normalized_headers:
+            new_row[normalized_headers.index(normalized)] = value.strip()
+    rows.append(new_row)
+
+    temporary_path: Path | None = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            newline="",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            writer = csv.writer(handle, delimiter=delimiter, lineterminator="\n")
+            writer.writerows(rows)
+        if original_mode is not None:
+            temporary_path.chmod(original_mode)
+        os.replace(temporary_path, path)
+    except OSError as exc:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise ValueError(f"cannot update contacts file: {exc}") from None

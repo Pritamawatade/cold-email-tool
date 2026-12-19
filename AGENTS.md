@@ -21,6 +21,7 @@ Run everything from the repo root (`/home/pritam/projects/cold-email`):
 uv run coldmail check                 # validate config, contacts, templates, resumes
 uv run coldmail preview --index 1     # print one rendered email
 uv run coldmail preview --email hr@acme.example
+uv run coldmail add                   # interactively add a contact to contacts.csv
 uv run coldmail                       # open the TUI (default command)
 uv run pytest -q                      # full test suite (last known: 100 passed)
 ```

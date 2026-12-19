@@ -23,7 +23,7 @@ It is free, runs entirely on your machine, uses only the Python standard library
   - **Sent log** (`sent_log.jsonl`) — addresses already emailed are skipped automatically, even if they reappear in the contacts file. Failed sends are logged and stay selected for retry.
   - Per-recipient failures don't stop the batch; a login/connection failure stops it immediately with a clear message and leaves the rest selected.
 - **Validation** — `coldmail check` and the TUI flag unknown roles, missing resumes, broken templates, missing placeholders, invalid/duplicate emails and missing SMTP settings before anything is sent.
-- **CLI helpers** — `coldmail check`, `coldmail preview --index N` / `--email addr`.
+- **CLI helpers** — `coldmail add` interactively saves a contact, `coldmail check`, and `coldmail preview --index N` / `--email addr`.
 
 ---
 
@@ -364,12 +364,22 @@ coldmail [--config PATH] [tui]          Open the TUI (default)
 coldmail [--config PATH] check          Validate and print a report; exit 0 = no problems, 1 = problems/row errors, 2 = config missing/invalid
 coldmail [--config PATH] preview --index N
 coldmail [--config PATH] preview --email someone@example.com
+coldmail [--config PATH] add
 ```
 
 - `--config/-c` works before or after the command (`coldmail -c x.toml check` or `coldmail check -c x.toml`), default `./config.toml`.
 - `check` prints a summary (paths, sender, SMTP, password source, sent log, live lock, pacing), the roles table, problems, things missing before live sending, a contacts table with statuses/attachments/notes, and counts. Missing password and the dry-run lock are reported as warnings, not errors.
 - `preview` prints headers (From/To/Subject/Attachments/Template) and the rendered body for one contact; it exits 1 if the contact doesn't exist or cannot be rendered (printing the reason).
+- `add` asks for the contact's email, configured role, recruiter name, company, location, up to three semicolon-separated skills, job link, source, and optional resume override. Optional fields can be left blank; blank skills use role defaults, and a blank role uses the software default if configured. Review the summary and confirm to save. It rejects invalid emails, unknown roles, duplicate addresses, invalid resume paths, and more than three skills. It creates a new contacts file when needed, adds missing standard columns while preserving existing rows/custom columns, and writes changes atomically.
 - `python -m coldmail ...` works identically to `coldmail ...`.
+
+To add a contact interactively, run:
+
+```bash
+uv run coldmail add
+```
+
+Or specify the config file with `uv run coldmail add --config /path/to/config.toml`.
 
 ---
 

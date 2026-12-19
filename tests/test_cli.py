@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 
 from coldmail.cli import main
+from coldmail.contacts import load_contacts
 from coldmail.sentlog import append_entry
 from tests.conftest import ROOT
 
@@ -181,6 +182,48 @@ def test_preview_requires_index_or_email(project: Path, capsys) -> None:
     with pytest.raises(SystemExit) as excinfo:
         main(["--config", str(project / "config.toml"), "preview"])
     assert excinfo.value.code == 2
+
+
+def test_add_interactively_validates_and_saves_contact(project: Path, capsys, monkeypatch) -> None:
+    answers = iter(
+        [
+            "not-an-email",
+            "new@example.com",
+            "unknown role",
+            "MERN",
+            "Sam Lee",
+            "Example, Inc.",
+            "Pune",
+            "React; TypeScript; Next.js; extra",
+            "React; TypeScript",
+            "https://example.com/job",
+            "LinkedIn",
+            "",
+            "",
+            "y",
+        ]
+    )
+    monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
+
+    code = main(["add", "--config", str(project / "config.toml")])
+    output = capsys.readouterr().out
+
+    assert code == 0
+    assert "Enter a valid email address." in output
+    assert "That role is not configured." in output
+    assert "no more than three skills" in output
+    contacts = load_contacts(project / "contacts.csv")
+    assert contacts.problems == []
+    assert len(contacts.contacts) == 3
+    added = contacts.contacts[-1]
+    assert added.email == "new@example.com"
+    assert added.role_raw == "MERN"
+    assert added.name == "Sam Lee"
+    assert added.company == "Example, Inc."
+    assert added.location == "Pune"
+    assert added.fields["skills"] == "React; TypeScript"
+    assert added.fields["job_link"] == "https://example.com/job"
+    assert added.fields["source"] == "LinkedIn"
 
 
 def test_check_and_preview_handle_markup_like_contact_data(project: Path, capsys) -> None:

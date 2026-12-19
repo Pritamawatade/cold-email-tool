@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from pathlib import Path
 
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from .config import ConfigError, load_config
+from .config import ConfigError, load_config, resolve_path
+from .contacts import append_contact, is_valid_email
 from .mailer import display_path
 from .sentlog import sent_emails
 from .service import build_queue
@@ -48,6 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
     group = preview.add_mutually_exclusive_group(required=True)
     group.add_argument("--index", type=int, help="contact number shown by `coldmail check`")
     group.add_argument("--email", help="recipient email address")
+    sub.add_parser("add", parents=[under_command], help="interactively add a contact to the contacts CSV/TSV")
     return parser
 
 
@@ -60,6 +63,116 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_check(config_path)
     if args.command == "preview":
         return cmd_preview(config_path, index=args.index, email=args.email)
+    if args.command == "add":
+        return cmd_add(config_path)
+    return 0
+
+
+def cmd_add(
+    config_path: Path,
+    *,
+    console: Console | None = None,
+    input_fn: Callable[[str], str] | None = None,
+) -> int:
+    console = console or Console()
+    input_fn = input_fn or input
+    try:
+        config = load_config(config_path)
+    except ConfigError as exc:
+        console.print(Text(str(exc), style="bold red"))
+        return 2
+
+    def ask(label: str) -> str:
+        return input_fn(f"{label}: ").strip()
+
+    try:
+        while True:
+            email = ask("Email")
+            if is_valid_email(email):
+                break
+            console.print(Text("Enter a valid email address.", style="yellow"))
+
+        known_roles = ", ".join(sorted(config.roles))
+        while True:
+            role_raw = ask(f"Role (configured roles: {known_roles}; blank uses software default)")
+            role = config.role_for(role_raw)
+            if role is not None:
+                break
+            console.print(Text("That role is not configured. Enter a role key or alias.", style="yellow"))
+
+        name = ask("Recruiter name (optional)")
+        company = ask("Company (optional)")
+        location = ask("Location (optional)")
+
+        while True:
+            skills_raw = ask("Skills, up to 3 separated by ';' (optional)")
+            skills = [skill.strip() for skill in skills_raw.split(";") if skill.strip()]
+            if len(skills) > 3:
+                console.print(Text("Enter no more than three skills, separated by semicolons.", style="yellow"))
+                continue
+            if not skills and not role.default_skills:
+                console.print(Text("This role has no default skills; enter at least one skill.", style="yellow"))
+                continue
+            break
+
+        job_link = ask("Job link (optional)")
+        source = ask("Source, e.g. LinkedIn or X (optional)")
+        while True:
+            resume = ask("Resume override path(s), separated by ';' (optional)")
+            if not resume:
+                break
+            try:
+                resume_paths = [
+                    resolve_path(config.base_dir, item.strip(), restrict_to_base=True)
+                    for item in resume.split(";")
+                    if item.strip()
+                ]
+            except ValueError as exc:
+                console.print(Text(str(exc), style="yellow"))
+                continue
+            missing = [path for path in resume_paths if not path.is_file()]
+            if missing:
+                console.print(Text("Resume file not found: " + ", ".join(map(str, missing)), style="yellow"))
+                continue
+            break
+
+        fields = {
+            "email": email,
+            "role": role_raw,
+            "name": name,
+            "company": company,
+            "location": location,
+            "skills": "; ".join(skills),
+            "job_link": job_link,
+            "source": source,
+            "resume": resume,
+        }
+        console.print(Text("\nContact to add:", style="bold"))
+        for label, value in (
+            ("Email", email),
+            ("Role", role_raw or "Software Developer (default)"),
+            ("Name", name),
+            ("Company", company),
+            ("Location", location),
+            ("Skills", "; ".join(skills) or f"role defaults: {', '.join(role.default_skills)}"),
+            ("Job link", job_link),
+            ("Source", source),
+            ("Resume override", resume),
+        ):
+            console.print(Text(f"  {label}: {value or '—'}"))
+        if ask("Save contact? [Y/n]").lower() not in ("", "y", "yes"):
+            console.print("Cancelled; contacts file unchanged.")
+            return 0
+    except (EOFError, KeyboardInterrupt):
+        console.print(Text("\nCancelled; contacts file unchanged.", style="yellow"))
+        return 130
+
+    try:
+        append_contact(config.contacts_file, fields)
+    except ValueError as exc:
+        console.print(Text(f"Could not add contact: {exc}", style="bold red"))
+        return 1
+    console.print(Text(f"Added {email} to {display_path(config.contacts_file, config.base_dir)}.", style="green"))
     return 0
 
 
