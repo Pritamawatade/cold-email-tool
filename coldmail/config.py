@@ -15,6 +15,17 @@ DEFAULT_PORTS = {"ssl": 465, "starttls": 587, "none": 25}
 
 # Security: maximum allowed attachment size (25 MB, typical SMTP limit)
 MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024
+DEFAULT_ROLE_SKILLS = {
+    "mern": ("React", "Node.js", "Next.js"),
+    "ai": ("Python", "RAG", "PyTorch"),
+    "python": ("Python", "FastAPI", "REST APIs"),
+    "software": ("TypeScript", "React", "Node.js"),
+    "tester": ("Worksoft Certify", "SAP ECC/Fiori", "CTM"),
+    "automation": ("Playwright", "TypeScript", "Selenium"),
+    "sre": ("Linux", "Prometheus/Grafana", "Kubernetes"),
+    "dotnet": ("C#", "ASP.NET Core", "SQL Server"),
+    "network": ("TCP/IP", "DNS", "Linux"),
+}
 SOFTWARE_ROLE_FALLBACK_ALIASES = frozenset(
     {
         "frontend developer",
@@ -70,6 +81,7 @@ class RoleConfig:
     template: Path
     resumes: tuple[Path, ...]
     aliases: tuple[str, ...] = ()
+    default_skills: tuple[str, ...] = ()
 
     def matches(self, value: str) -> bool:
         wanted = value.strip().lower()
@@ -264,7 +276,27 @@ def load_config(path: Path | str) -> Config:
         else:
             aliases = [a.strip() for a in raw_aliases if a.strip()]
 
-        roles[key] = RoleConfig(key=key, template=template_path, resumes=tuple(resumes), aliases=tuple(aliases))
+        raw_default_skills = raw_role.get("default_skills")
+        if raw_default_skills is None:
+            default_skills = DEFAULT_ROLE_SKILLS.get(key, ())
+        elif not isinstance(raw_default_skills, list) or not all(
+            isinstance(skill, str) for skill in raw_default_skills
+        ):
+            problems.append(f"[roles.{raw_key}] `default_skills` must be a list of strings")
+            default_skills = DEFAULT_ROLE_SKILLS.get(key, ())
+        else:
+            default_skills = tuple(skill.strip() for skill in raw_default_skills if skill.strip())
+            if len(default_skills) > 3:
+                problems.append(f"[roles.{raw_key}] `default_skills` accepts at most three values")
+                default_skills = DEFAULT_ROLE_SKILLS.get(key, ())
+
+        roles[key] = RoleConfig(
+            key=key,
+            template=template_path,
+            resumes=tuple(resumes),
+            aliases=tuple(aliases),
+            default_skills=default_skills,
+        )
 
     if not roles:
         problems.append("No [roles.*] defined: add at least one role with a template and resume(s).")

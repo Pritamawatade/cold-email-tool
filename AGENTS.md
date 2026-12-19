@@ -1,7 +1,8 @@
 # AGENTS.md — Guide for agents working on coldmail
 
 `coldmail` is a personal, free cold-email job-application tool. It reads contacts
-from CSV/TSV, renders a role-specific email template, attaches the mapped resume,
+from CSV/TSV, renders a shared email template with role-specific default skills,
+attaches the mapped resume,
 and either writes `.eml` previews (dry run) or sends through Gmail SMTP from a
 Textual TUI. A sent log prevents emailing the same address twice.
 
@@ -64,7 +65,8 @@ the confirmation modal, and only when `dry_run = false`.
 | `coldmail/service.py` | `build_queue()` preflight + rendering, `run_batch()` dry-run/live orchestration |
 | `coldmail/cli.py` | `coldmail` / `tui` / `check` / `preview` entry points and Rich output |
 | `coldmail/tui.py`, `coldmail/app.tcss` | Textual UI, modals, selection, background batch worker, styling |
-| `templates/*.txt` | Email templates for nine role families |
+| `templates/mern.txt` | Shared email template used by the example role config |
+| `templates/*.txt` | Optional role-specific template samples |
 | `config.example.toml` | Tracked reference config with all roles and aliases |
 | `contacts.example.csv` | Tracked 12-row example covering every role |
 | `tests/` | Pytest suite with `project` and `fake_smtp` fixtures |
@@ -102,8 +104,11 @@ load_config(config.toml)
   | `network` | `resumes/pritam_awatade_network_engineer.pdf` |
 
 - Template placeholders: `{{contact_column}}`, `{{sender_<key>}}` (from extra
-  `[sender]` keys), and `{{key|fallback}}`. Missing required placeholder = row
-  error. Present-but-empty with no fallback = warning, rendered blank.
+  `[sender]` keys), `{{skills}}` (contact skills or role defaults), and
+  `{{key|fallback}}`. Missing required placeholder = row error.
+  Present-but-empty with no fallback = warning, rendered blank.
+- Optional `skills` contact column accepts up to three semicolon-separated
+  technology names; blank/absent values use each role's `default_skills`.
 - Per-row injected placeholder: `pune_interview`. If `location` matches the word
   `Pune` (case-insensitive), it renders a Pune interview sentence; otherwise it
   is empty. The MERN template uses `{{pune_interview|}}` (optional).
@@ -137,7 +142,7 @@ load_config(config.toml)
 ## Common tasks
 
 - **Add/change a role family:** update `config.example.toml` (`[roles.<key>]`),
-  add/edit `templates/<key>.txt`, cover aliases, update `README.md`, and make sure
+  set its `default_skills`, cover aliases, update `README.md`, and make sure
   the example project test still passes. Local `config.toml` is user-owned.
 - **Change config schema:** add validation in `config.py`, safe fallback values,
   docs in `config.example.toml` and `README.md`, and tests in
@@ -163,20 +168,11 @@ load_config(config.toml)
   `a3de9e3`; its follow-up fix commit is `bc1be72`. Both local and remote branches
   exist; `main` also contains later commit `75b94f0`.
 
-## Current state (as of 2026-12-17, after this docs pass)
+## Current behavior
 
-- Branch `main`, synced with `origin/main` at `75b94f0` (“Update MERN cold email
-  template”), before committing these new docs.
-- Uncommitted user edit present: `templates/mern.txt` greeting is changed from
-  `Hi Team,` to `Hi {{name}},`. Do not revert unless asked.
-- New agent docs added: `AGENTS.md`, `docs/ARCHITECTURE.md`,
-  `docs/CONVERSATION_SUMMARY.md`; `README.md` links to them.
-- `tests/test_templates.py` was adjusted during the docs pass so the example
-  template test only asserts template-driven content (name/company when the
-  template actually uses those keys). The old test hard-coded
-  `Application for ...` subjects and failed against the personalized MERN
-  template.
-- Test status at last run: `uv run pytest -q` -> **100 passed**.
-- Local private files present but gitignored: `config.toml` (has sender details +
-  App Password, `dry_run = true`), `.env`, `contacts.csv`, `sent_log.jsonl`,
-  `resumes/*.pdf`.
+- The example role config points all role families to `templates/mern.txt`;
+  other role templates remain optional examples.
+- `skills` is an optional semicolon-separated contacts column. When blank, the
+  role's `default_skills` are used.
+- Local `config.toml` remains ignored and must never be staged; only its
+  role-template paths may be changed when explicitly requested.

@@ -53,6 +53,8 @@ Python requirement: `>=3.11`.
   - `template`: required non-empty string path.
   - `resumes`: non-empty list of string paths.
   - `aliases`: optional list of strings.
+  - `default_skills`: optional list of strings; built-in role defaults are used
+    when omitted for known role keys.
   - Role keys are lower-cased; duplicate keys (case-insensitive), duplicate
     alias/name collisions across roles, missing template/resume/contacts files
     become problems.
@@ -76,6 +78,8 @@ Python requirement: `>=3.11`.
   `row_number` from `reader.line_num`). Short rows are padded with empty strings.
 - `resume` cell: split on `;`, trimmed, empty pieces dropped, stored as
   `resume_override: tuple[str, ...]`. Multiple files are supported.
+- `skills` cell: split on `;`, trimmed, and joined for rendering. Empty or absent
+  cells use the matched role's `default_skills`.
 - Structural errors set `contact.status = "error"` and `status_detail` for empty
   email or invalid email (simple `^[^@\s]+@[^@\s]+\.[^@\s]+$`). A blank role is
   left for queue building to resolve to the configured `software` role.
@@ -107,8 +111,9 @@ Python requirement: `>=3.11`.
 - `RenderedEmail` carries recipient, role key, rendered subject/body,
   attachment `Path` tuple, template path, and warnings.
 
-> Note: the current checked-in `templates/mern.txt` has a user-specific body and
-> uses `{{pune_interview|}}`. See “Pune interview placeholder” below.
+> Note: `config.example.toml` points every role at `templates/mern.txt`; other
+> role-specific templates remain as optional examples. The shared template uses
+> `{{pune_interview|}}`. See “Pune interview placeholder” below.
 
 ## Queue building (`service.build_queue`)
 
@@ -120,8 +125,9 @@ Order of work:
    insertion order with duplicates removed.
 2. Parse/preflight each configured role template once (cached per path). Parse
    errors become queue problems. For every template `required_keys`, check that
-   the key exists in contacts headers **or** in `sender_context()`; otherwise add
-   a problem explaining how to add the column or a fallback.
+   the key exists in contacts headers, `sender_context()`, or the computed
+   `skills` field; otherwise add a problem explaining how to add the column or a
+   fallback.
 3. Compute `sent_emails(config.sent_log)` (set of lower-cased addresses with a
    `status == "sent"` log entry).
 4. For each contact in order:
@@ -139,7 +145,8 @@ Order of work:
      overrides any contact column of the same name. This is injected in
      `service.build_queue()`.
    - Context = `sender_context()`, then `contact.fields`, then the display role
-     (`Software Developer` when blank) and `pune_interview`.
+     (`Software Developer` when blank), normalized skills, and
+     `pune_interview`. A row's semicolon-separated skills override role defaults.
      (All contact columns are available as placeholders.)
    - Render template. Empty rendered subject -> `error`. Any unresolved
      placeholder -> `error` listing the missing keys, deselect.
@@ -355,9 +362,10 @@ Commands:
 ### New role
 
 1. Add `[roles.<key>]` block in `config.example.toml` with template, resumes,
-   aliases.
-2. Add `templates/<key>.txt` starting with `Subject: ...`; use only placeholders
-   available from contacts columns, `[sender]`, or with fallbacks.
+   aliases, and `default_skills`.
+2. Point it at the shared `templates/mern.txt` or add a role-specific template
+   starting with `Subject: ...`; use only placeholders available from contacts,
+   `[sender]`, or computed values, or provide fallbacks.
 3. Add a sample row to `contacts.example.csv` if it should be exercised by the
    example test.
 4. Update README role/resume mapping table if it's a new resume family.
@@ -389,12 +397,8 @@ fatal vs row-level errors, sent-log semantics. Add tests to
 
 ## Known quirks
 
-- `pune_interview` is hard-coded in `service.py` and the MERN template is
-  personalized (mentions IBM, 1+ years, notice period, portfolio link). This is
-  user-specific content in tracked templates; avoid genericizing it without
-  asking.
-- `templates/mern.txt` currently has an uncommitted greeting edit
-  (`Hi {{name}},`) in the working tree — see `AGENTS.md` current state.
+- `pune_interview` is hard-coded in `service.py` and remains in the shared
+  template for Pune opportunities.
 - `check` counts any `failed` row as an error exit even though failed rows are
   retryable in the TUI.
 - Sent-log dedupe never expires; to resend to an address you must remove/edit the

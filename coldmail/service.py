@@ -50,6 +50,7 @@ def build_queue(config: Config) -> Queue:
     sender_ctx = config.sender_context()
     headers = set(contact_file.headers)
     template_cache: dict[Path, Template | TemplateError] = {}
+    computed_keys = {"pune_interview", "skills"}
 
     def get_template(path: Path) -> Template:
         if path not in template_cache:
@@ -71,7 +72,9 @@ def build_queue(config: Config) -> Queue:
             except TemplateError as exc:
                 problems.append(f"Role '{role.key}': {exc}")
                 continue
-            missing = sorted(k for k in template.required_keys if k not in headers and k not in sender_ctx)
+            missing = sorted(
+                k for k in template.required_keys if k not in headers and k not in sender_ctx and k not in computed_keys
+            )
             for key in missing:
                 problems.append(
                     f"Role '{role.key}': {role.template.name} uses {{{{{key}}}}} but the contacts file has no "
@@ -122,10 +125,26 @@ def build_queue(config: Config) -> Queue:
             if re.search(r"\bpune\b", contact.location, re.IGNORECASE)
             else ""
         )
+        skills = [skill.strip() for skill in contact.fields.get("skills", "").split(";") if skill.strip()]
+        if len(skills) > 3:
+            contact.status = "error"
+            contact.status_detail = "skills column accepts at most three semicolon-separated values"
+            contact.selected = False
+            continue
+        if not skills:
+            skills = list(role.default_skills)
+        if not skills:
+            contact.status = "error"
+            contact.status_detail = (
+                f"no skills provided and no default skills are configured for role '{role.key}'"
+            )
+            contact.selected = False
+            continue
         context = {
             **sender_ctx,
             **contact.fields,
             "role": contact.role_raw or "Software Developer",
+            "skills": ", ".join(skills),
             "pune_interview": pune_interview,
         }
         subject, body, unresolved, empty = render_template(template, context)

@@ -1,13 +1,13 @@
-email,name,company,role,location
-hr@acme.example,Priya Sharma,Acme Corp,MERN,Remote
-careers@nova.example,Rahul Verma,Nova Labs,AI,Bengaluru
-jobs@orbit.example,Ananya Iyer,Orbit Tech,Python,Hyderabad
-hiring@bright.example,Meera Nair,"Bright, Inc.",Python Engineer,Pune
-qa@enterprise.example,Sana Kulkarni,Enterprise Apps,SAP Tester,Pune
-worksoft@erp.example,Aditya Joshi,ERP Solutions,Worksoft Certify,Mumbai
-automation@selenium.example,Arjun Rao,Selenium Labs,Playwright,Remote
-sdet@quality.example,Neha Gupta,QualityWorks,Selenium,Bengaluru
-sre@cloud.example,Karan Mehta,CloudScale,Site Reliability Engineer,Bengaluru
-dotnet@product.example,Vikram Shah,ProductSoft,.NET Developer,Pune
-network@infra.example,Riya Desai,InfraNet,Network Engineer,Mumbai
-dev@startup.example,Ishita Patil,StartupCo,Java Developer,Remote
+email,name,company,role,location,skills
+hr@acme.example,Priya Sharma,Acme Corp,MERN,Remote,React; TypeScript
+careers@nova.example,Rahul Verma,Nova Labs,AI,Bengaluru,
+jobs@orbit.example,Ananya Iyer,Orbit Tech,Python,Hyderabad,Python; FastAPI
+hiring@bright.example,Meera Nair,"Bright, Inc.",Python Engineer,Pune,
+qa@enterprise.example,Sana Kulkarni,Enterprise Apps,SAP Tester,Pune,
+worksoft@erp.example,Aditya Joshi,ERP Solutions,Worksoft Certify,Mumbai,
+automation@selenium.example,Arjun Rao,Selenium Labs,Playwright,Remote,
+sdet@quality.example,Neha Gupta,QualityWorks,Selenium,Bengaluru,
+sre@cloud.example,Karan Mehta,CloudScale,Site Reliability Engineer,Bengaluru,
+dotnet@product.example,Vikram Shah,ProductSoft,.NET Developer,Pune,
+network@infra.example,Riya Desai,InfraNet,Network Engineer,Mumbai,
+dev@startup.example,Ishita Patil,StartupCo,Java Developer,Remote,

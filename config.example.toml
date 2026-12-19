@@ -33,8 +33,9 @@ dry_run = true                     # true = live sending is locked (safety). Set
 # Role -> template + resume mapping
 #
 # The `role` column in contacts.csv is matched case-insensitively against a
-# role key or one of its aliases. Each role points at one template and one or
-# more resumes (paths are relative to this config file).
+# role key or one of its aliases. Every role uses the shared mern.txt email
+# template and keeps its own resume and default skills (paths are relative to
+# this config file).
 #
 # Software engineer resume: MERN, AI, Python, Java/general software roles
 # Tester resume:            SAP, Worksoft Certify, QA/manual testing roles
@@ -47,14 +48,16 @@ dry_run = true                     # true = live sending is locked (safety). Set
 [roles.mern]
 template = "templates/mern.txt"
 resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
+default_skills = ["React", "Node.js", "Next.js"]
 aliases = [
   "full stack", "mern stack", "mern stack developer", "react", "react developer",
   "node", "node.js", "nodejs", "node developer", "full stack developer", "full-stack developer",
 ]
 
 [roles.ai]
-template = "templates/ai.txt"
+template = "templates/mern.txt"
 resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
+default_skills = ["Python", "RAG", "PyTorch"]
 aliases = [
   "ai engineer", "ml", "ml engineer", "machine learning",
   "machine learning engineer", "genai", "generative ai",
@@ -62,16 +65,18 @@ aliases = [
 ]
 
 [roles.python]
-template = "templates/python.txt"
+template = "templates/mern.txt"
 resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
+default_skills = ["Python", "FastAPI", "REST APIs"]
 aliases = [
   "python engineer", "python developer", "backend", "backend developer",
   "django", "fastapi",
 ]
 
 [roles.software]
-template = "templates/software.txt"
+template = "templates/mern.txt"
 resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
+default_skills = ["TypeScript", "React", "Node.js"]
 aliases = [
   "software engineer", "software developer", "developer", "sde",
   "frontend developer", "front-end developer", "front end developer",
@@ -81,8 +86,9 @@ aliases = [
 ]
 
 [roles.tester]
-template = "templates/tester.txt"
+template = "templates/mern.txt"
 resumes = ["resumes/pritam_awatade_software_tester.pdf"]
+default_skills = ["Worksoft Certify", "SAP ECC/Fiori", "CTM"]
 aliases = [
   "sap", "sap tester", "sap testing", "sap test automation",
   "worksoft", "worksoft certify", "certify",
@@ -91,8 +97,9 @@ aliases = [
 ]
 
 [roles.automation]
-template = "templates/automation.txt"
+template = "templates/mern.txt"
 resumes = ["resumes/pritam_awatade_automation_engineer.pdf"]
+default_skills = ["Playwright", "TypeScript", "Selenium"]
 aliases = [
   "automation", "automation engineer", "automation testing",
   "test automation", "test automation engineer", "automation test engineer",
@@ -101,8 +108,9 @@ aliases = [
 ]
 
 [roles.sre]
-template = "templates/sre.txt"
+template = "templates/mern.txt"
 resumes = ["resumes/pritam_awatade_SRE.pdf"]
+default_skills = ["Linux", "Prometheus/Grafana", "Kubernetes"]
 aliases = [
   "sre", "site reliability engineer", "site reliability", "reliability engineer",
   "devops", "devops engineer", "production support", "observability",
@@ -110,16 +118,18 @@ aliases = [
 ]
 
 [roles.dotnet]
-template = "templates/dotnet.txt"
+template = "templates/mern.txt"
 resumes = ["resumes/pritam_awatade_dotNet_developer.pdf"]
+default_skills = ["C#", "ASP.NET Core", "SQL Server"]
 aliases = [
   "dotnet", "dot net", "dotnet developer", "dot net developer", "dotnet engineer",
   ".net", ".net developer", "c#", "c# developer", "asp.net", "asp.net core",
 ]
 
 [roles.network]
-template = "templates/network.txt"
+template = "templates/mern.txt"
 resumes = ["resumes/pritam_awatade_network_engineer.pdf"]
+default_skills = ["TCP/IP", "DNS", "Linux"]
 aliases = [
   "network", "network engineer", "networking", "network administrator",
   "network support", "network support engineer", "ccna", "nms",

@@ -1,20 +1,20 @@
-Subject: Immediate joiner as MERN stack developer in {{location}}
+Subject: Application for {{role}} at {{company|your company}} in {{location|your area}}
 
-Hi {{name}},
+Hi {{name|there}},
 
-I saw on LinkedIn that you are hiring for the position of MERN developer in your organization.
+I came across the opening for {{role}} at {{company|your company}} in {{location|your area}} and would like to apply.
 
-My experience and location exactly match with the requirements. I have 1+ years of experience currently working for IBM.
+I'm {{sender_name}}, currently working at IBM with 1+ years of experience. My experience aligns with the requirements for this role.
 
-I am serving my notice period. I can join within 1 week. I worked on MERN and gen AI systems at scale.
+I am serving my notice period and can join within 1 week. My work has involved {{skills}}.
 
-I have worked on React, Nodejs, NextJS, SQL and NoSQL DBs etc.
+I would be excited to apply these skills at {{company|your company}}.
 
 I solved more than 400 DSA questions, 2 AI projects built and deployed, 10k+ site visits.
 
 Proof of work : https://pritam.tech/
 
-I attached my resume for your reference. Let's have a quick chat.
+I attached my resume for your reference. I'd welcome a quick chat about how I can contribute to {{company|your company}}.
 
 {{pune_interview|}}
 

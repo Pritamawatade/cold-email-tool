@@ -9,9 +9,10 @@ not a specification: use `README.md` for user-facing behavior and
 
 `coldmail` is a personal, free cold-email job-application tool in Python 3.12
 (requires >=3.11), managed with `uv`, with a Textual TUI and Rich CLI. It reads
-contacts from CSV/TSV, picks a role-specific template and resume, previews the
-rendered email, and can either write `.eml` previews (dry run) or send through
-Gmail SMTP (App Password) with throttling and a sent log to avoid duplicates.
+contacts from CSV/TSV, renders a shared email template with role-specific skills
+and resumes, previews the rendered email, and can either write `.eml` previews
+(dry run) or send through Gmail SMTP (App Password) with throttling and a sent
+log to avoid duplicates.
 
 Core user requirements agreed during the work:
 
@@ -19,7 +20,7 @@ Core user requirements agreed during the work:
   `[smtp] password` in `config.toml`).
 - CSV/TSV input with fields `name`, `role`, `location`, `company`; extra columns
   and `[sender]` extras supported in templates; optional per-row `resume`
-  override.
+  override; optional per-row semicolon-separated `skills`.
 - Preview + confirm before sending, dry run, sent-log dedupe, throttling.
 - Role-based template/resume mapping.
 - Resume filenames:
@@ -200,8 +201,9 @@ points agents to these docs.
 
 ## Known caveats / open notes
 
-- `templates/mern.txt` and the `pune_interview` logic are personal to the user;
-  keep them unless explicitly asked to generalize.
+- The shared `templates/mern.txt` email and `pune_interview` logic are
+  user-specific. The email copy was generalized across roles at the user's
+  request; keep the Pune behavior unless explicitly asked to change it.
 - Local `contacts.csv`, `sent_log.jsonl`, and resumes reflect real usage and are
   private/ignored.
 - CLI `check` exits non-zero on any `failed` row even though failed rows are

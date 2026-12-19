@@ -51,6 +51,9 @@ def test_example_config_is_valid_and_free_of_problems(tmp_path: Path, monkeypatc
     }
     for role_key, resume_name in expected_resume.items():
         assert [path.name for path in config.roles[role_key].resumes] == [resume_name]
+        assert config.roles[role_key].template == tmp_path / "templates" / "mern.txt"
+    assert config.roles["mern"].default_skills == ("React", "Node.js", "Next.js")
+    assert config.roles["tester"].default_skills == ("Worksoft Certify", "SAP ECC/Fiori", "CTM")
     assert config.role_for("mern").key == "mern"
     assert config.role_for("MERN").key == "mern"
     assert config.role_for("Python Engineer").key == "python"
@@ -144,7 +147,7 @@ def test_bad_values_become_problems(project: Path) -> None:
         "[smtp]\nhost = 123\nsecurity = \"carrier-pigeon\"\nport = -5\npassword = 7\n\n"
         "[sender]\nname = \"Me\"\nemail = \"me@test.test\"\n\n"
         "[sending]\ndelay_seconds = -1\nsmtp_timeout = 0\ndry_run = \"yes\"\n\n"
-        "[roles.mern]\ntemplate = 5\nresumes = \"not-a-list\"\naliases = [1, 2]\n\n"
+        "[roles.mern]\ntemplate = 5\nresumes = \"not-a-list\"\naliases = [1, 2]\ndefault_skills = \"not-a-list\"\n\n"
         "[roles.ai]\ntemplate = \"templates/ai.txt\"\nresumes = []\n",
         encoding="utf-8",
     )
@@ -160,6 +163,7 @@ def test_bad_values_become_problems(project: Path) -> None:
     assert "[roles.mern] `template` is required" in blob
     assert "[roles.mern] `resumes` must be a list" in blob
     assert "[roles.mern] `aliases` must be a list of strings" in blob
+    assert "[roles.mern] `default_skills` must be a list of strings" in blob
     assert "[roles.ai] needs at least one resume path" in blob
     # Invalid values fall back to safe defaults
     assert config.smtp_security == "ssl"
@@ -190,6 +194,22 @@ def test_alias_collision_between_roles_is_reported(project: Path) -> None:
     )
     config = load_config(project / "config.toml")
     assert any("used by both 'mern' and 'ai'" in p for p in config.problems)
+
+
+def test_default_skills_are_limited_to_three(project: Path) -> None:
+    config_path = project / "config.toml"
+    config_path.write_text(
+        config_path.read_text(encoding="utf-8").replace(
+            'resumes = ["resumes/mern.pdf"]',
+            'resumes = ["resumes/mern.pdf"]\ndefault_skills = ["React", "Node.js", "Next.js", "TypeScript"]',
+        ),
+        encoding="utf-8",
+    )
+
+    config = load_config(config_path)
+
+    assert any("default_skills` accepts at most three" in problem for problem in config.problems)
+    assert config.roles["mern"].default_skills == ("React", "Node.js", "Next.js")
 
 
 def test_missing_files_are_reported(project: Path) -> None:

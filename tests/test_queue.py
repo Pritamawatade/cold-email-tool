@@ -96,6 +96,63 @@ def test_missing_role_and_generic_developer_titles_use_software_resume(project: 
     assert "Application for Software Developer at Acme" in queue.contacts[0].rendered.subject
 
 
+def test_skills_override_and_role_defaults_are_rendered(project: Path) -> None:
+    (project / "templates" / "mern.txt").write_text(
+        "Subject: {{role}} at {{company}}\n\n"
+        "Hi {{name}},\n"
+        "Location: {{location}}\n"
+        "Skills: {{skills}}\n"
+        "Sender: {{sender_name}}\n",
+        encoding="utf-8",
+    )
+    (project / "config.toml").write_text(
+        (project / "config.toml").read_text(encoding="utf-8").replace(
+            'template = "templates/ai.txt"', 'template = "templates/mern.txt"'
+        ),
+        encoding="utf-8",
+    )
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location,skills\n"
+        "custom@x.test,A,Acme,MERN,Remote,React; TypeScript\n"
+        "default@x.test,B,Beta,AI,Bengaluru,\n"
+        "too-many@x.test,C,Gamma,MERN,Remote,React; Node.js; Next.js; TypeScript\n",
+        encoding="utf-8",
+    )
+
+    queue = build_queue(load_config(project / "config.toml"))
+    contacts = by_email(queue)
+
+    assert queue.problems == []
+    assert "Skills: React, TypeScript" in contacts["custom@x.test"].rendered.body
+    assert "Skills: Python, RAG, PyTorch" in contacts["default@x.test"].rendered.body
+    assert "Sender: Test Sender" in contacts["default@x.test"].rendered.body
+    assert contacts["too-many@x.test"].status == "error"
+    assert "at most three" in contacts["too-many@x.test"].status_detail
+
+
+def test_skills_defaults_work_without_a_skills_column(project: Path) -> None:
+    (project / "templates" / "mern.txt").write_text(
+        "Subject: {{role}}\n\nSkills: {{skills}}\n",
+        encoding="utf-8",
+    )
+    (project / "config.toml").write_text(
+        (project / "config.toml").read_text(encoding="utf-8").replace(
+            'template = "templates/ai.txt"', 'template = "templates/mern.txt"'
+        ),
+        encoding="utf-8",
+    )
+    (project / "contacts.csv").write_text(
+        "email,role\nhr@acme.test,MERN\n",
+        encoding="utf-8",
+    )
+
+    queue = build_queue(load_config(project / "config.toml"))
+
+    assert queue.problems == []
+    assert queue.contacts[0].rendered is not None
+    assert "Skills: React, Node.js, Next.js" in queue.contacts[0].rendered.body
+
+
 def test_duplicate_rows_are_skipped_case_insensitively(project: Path) -> None:
     (project / "contacts.csv").write_text(
         "email,name,company,role,location\n"

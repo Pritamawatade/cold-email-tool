@@ -1,6 +1,6 @@
 # coldmail
 
-A personal cold-email tool for job applications. Keep your contacts in one CSV/TSV file, one plain-text template per job type (MERN, AI, Python, …), and one resume per role. `coldmail` renders each email with the right name, company, role, location and resume attached, shows you everything in a terminal UI, and sends the whole batch through your Gmail account — carefully, with confirmation, pacing and a sent log so you never email the same person twice.
+A personal cold-email tool for job applications. Keep your contacts in one CSV/TSV file, one shared plain-text email template, and one resume per role. `coldmail` renders each email with the right name, company, role, location, skills and resume attached, shows you everything in a terminal UI, and sends the whole batch through your Gmail account — carefully, with confirmation, pacing and a sent log so you never email the same person twice.
 
 ![coldmail TUI](docs/screenshot.png)
 
@@ -11,7 +11,8 @@ It is free, runs entirely on your machine, uses only the Python standard library
 ## Features
 
 - **Contacts from CSV or TSV** — `email` and the `role` header are required; `name`, `company`, `location` and any extra columns are available in templates. A blank role defaults to the software-engineering role when configured.
-- **One template per role** — plain-text emails with `{{placeholders}}` and `{{placeholder|fallback}}` defaults.
+- **One shared email template** — all configured roles use the same plain-text template; role-specific default skills and resumes remain mapped separately.
+- **Per-contact skills** — enter up to three technologies in the optional `skills` CSV column, separated by semicolons. When blank, coldmail uses that role's configured defaults.
 - **Right resume per role** — the software engineer resume for MERN/AI/Python/Java roles, the tester resume for SAP/Worksoft Certify, the automation resume for Selenium/Playwright, plus SRE, .NET and network resumes. All mapped in the config, with an optional per-row `resume` override (single file or several separated by `;`).
 - **Preview everything first** — a two-pane TUI: contact queue on the left, fully rendered email (To, Subject, body, attachments) on the right.
 - **Dry run** — writes the exact messages that would be sent as `.eml` files in `outbox/`, touching neither SMTP nor the sent log. Open them in any mail client to check.
@@ -56,7 +57,7 @@ cp contacts.example.csv contacts.csv
 
 # 4. Edit config.toml (your name, email, SMTP settings, roles)
 #    Edit contacts.csv (recipients)
-#    Edit templates/*.txt (your email wording)
+#    Edit templates/mern.txt (the shared email wording)
 
 # 5. Validate everything and read the report
 uv run coldmail check
@@ -102,14 +103,14 @@ Your **normal Google password will not work** — that's what App Passwords are 
 A CSV (or TSV/`.tab`, or semicolon-separated) file with a header row. Example (`contacts.example.csv`):
 
 ```csv
-email,name,company,role,location
-hr@acme.example,Priya Sharma,Acme Corp,MERN,Bengaluru
-careers@nova.example,Rahul Verma,Nova Labs,AI,Remote
-hiring@bright.example,Meera Nair,"Bright, Inc.",Python Engineer,Pune
-qa@enterprise.example,Sana Kulkarni,Enterprise Apps,SAP Tester,Pune
-automation@selenium.example,Arjun Rao,Selenium Labs,Playwright,Remote
-sre@cloud.example,Karan Mehta,CloudScale,Site Reliability Engineer,Bengaluru
-dotnet@product.example,Vikram Shah,ProductSoft,.NET Developer,Pune
+email,name,company,role,location,skills
+hr@acme.example,Priya Sharma,Acme Corp,MERN,Bengaluru,React; TypeScript
+careers@nova.example,Rahul Verma,Nova Labs,AI,Remote,
+hiring@bright.example,Meera Nair,"Bright, Inc.",Python Engineer,Pune,Python; FastAPI
+qa@enterprise.example,Sana Kulkarni,Enterprise Apps,SAP Tester,Pune,
+automation@selenium.example,Arjun Rao,Selenium Labs,Playwright,Remote,
+sre@cloud.example,Karan Mehta,CloudScale,Site Reliability Engineer,Bengaluru,
+dotnet@product.example,Vikram Shah,ProductSoft,.NET Developer,Pune,
 ```
 
 | Column | Required | Purpose |
@@ -119,6 +120,7 @@ dotnet@product.example,Vikram Shah,ProductSoft,.NET Developer,Pune
 | `name` | recommended | Used for `{{name}}`, the `To:` display name, and the dry-run file name. |
 | `company` | recommended | Used for `{{company}}`. |
 | `location` | recommended | Used for `{{location}}`. |
+| `skills` | optional | Up to three semicolon-separated technologies for this contact, e.g. `React; TypeScript; Next.js`. If blank or omitted, the role's `default_skills` are used. |
 | `resume` | optional | Overrides the role's resume list for this row. Relative to the config file's folder; separate multiple files with `;`, e.g. `resumes/pritam_awatade_software_engineer.pdf; resumes/portfolio.pdf`. |
 | anything else | optional | Any other column (e.g. `job_link`, `job_title`, `source`) becomes a placeholder `{{column_name}}`. |
 
@@ -135,33 +137,41 @@ Details:
 
 The example config maps the resume files in `resumes/` to role families, so the right variant is attached automatically:
 
-| Role keys / aliases | Template(s) | Resume |
+| Role keys / aliases | Template | Resume |
 | --- | --- | --- |
-| `mern`, `ai`, `python`, `software` — MERN, full stack, React, Node, AI/ML, GenAI, Python, backend, Java, developer, SDE | `mern.txt`, `ai.txt`, `python.txt`, `software.txt` | `pritam_awatade_software_engineer.pdf` |
-| `tester` — SAP, SAP Tester, Worksoft, Worksoft Certify, QA, manual/functional testing | `tester.txt` | `pritam_awatade_software_tester.pdf` |
-| `automation` — Selenium, Playwright, test automation, QA automation, SDET | `automation.txt` | `pritam_awatade_automation_engineer.pdf` |
-| `sre` — SRE, site reliability engineer, DevOps, production support, observability | `sre.txt` | `pritam_awatade_SRE.pdf` |
-| `dotnet` — .NET, C#, ASP.NET, dot net developer | `dotnet.txt` | `pritam_awatade_dotNet_developer.pdf` |
-| `network` — network engineer, networking, CCNA, NMS | `network.txt` | `pritam_awatade_network_engineer.pdf` |
+| `mern`, `ai`, `python`, `software` — MERN, full stack, React, Node, AI/ML, GenAI, Python, backend, Java, developer, SDE | `mern.txt` | `pritam_awatade_software_engineer.pdf` |
+| `tester` — SAP, SAP Tester, Worksoft, Worksoft Certify, QA, manual/functional testing | `mern.txt` | `pritam_awatade_software_tester.pdf` |
+| `automation` — Selenium, Playwright, test automation, QA automation, SDET | `mern.txt` | `pritam_awatade_automation_engineer.pdf` |
+| `sre` — SRE, site reliability engineer, DevOps, production support, observability | `mern.txt` | `pritam_awatade_SRE.pdf` |
+| `dotnet` — .NET, C#, ASP.NET, dot net developer | `mern.txt` | `pritam_awatade_dotNet_developer.pdf` |
+| `network` — network engineer, networking, CCNA, NMS | `mern.txt` | `pritam_awatade_network_engineer.pdf` |
 
-`mern`, `ai`, `python` and `software` reuse the software engineer resume but keep role-specific wording in their templates. To attach a different resume for a role, edit its `resumes = [...]` line in `config.toml`; to override the resume for one row, add a `resume` cell to that CSV row.
+Each role also has a `default_skills` list in `config.toml`; the shared template uses those when the row's `skills` cell is blank. The built-in defaults are taken from the existing role-specific template highlights. To change a role's defaults, edit its `default_skills = [...]` line. To attach a different resume, edit `resumes = [...]`; a row can still override it with `resume`.
 
 ---
 
 ## Templates
 
-Templates live in `templates/` (location is configurable per role). A template is a UTF-8 text file:
+The example configuration points every role to the shared `templates/mern.txt` (the path is configurable). It is a UTF-8 text file:
 
 ```text
-Subject: Application for {{role}} role at {{company|your company}}
+Subject: Application for {{role}} at {{company|your company}} in {{location|your area}}
 
-Hi {{name}},
+Hi {{name|there}},
 
-I'm {{sender_name}}, a full-stack developer working primarily with the MERN stack.
-I noticed the {{role}} opening at {{company|your company}} in {{location}} and would like to apply.
+I came across the opening for {{role}} at {{company|your company}} in {{location|your area}} and would like to apply.
 
-I've attached my resume. I'd welcome a short conversation about how I can help
-{{company|your company}} ship faster.
+I'm {{sender_name}}, currently working at IBM with 1+ years of experience.
+My work has involved {{skills}}.
+
+I am serving my notice period and can join within 1 week.
+I solved more than 400 DSA questions, built and deployed 2 AI projects, and
+have had 10k+ site visits.
+
+Proof of work: https://pritam.tech/
+
+I attached my resume for your reference. I'd welcome a quick chat about how I
+can contribute to {{company|your company}}.
 
 Best regards,
 {{sender_name}}
@@ -172,16 +182,16 @@ Best regards,
 Rules:
 
 - The **first non-empty line must be `Subject: ...`** (case-insensitive). Everything after it is the plain-text body. Plain text is intentional: it's what cold outreach should be.
-- **Placeholders:** `{{name}}`, `{{company}}`, `{{role}}`, `{{location}}`, any contact column, and sender fields:
+- **Placeholders:** `{{name}}`, `{{company}}`, `{{role}}`, `{{location}}`, `{{skills}}`, any contact column, and sender fields:
   - `{{sender_name}}` and `{{sender_email}}` from `[sender]`.
   - Every other key in `[sender]` becomes `{{sender_<key>}}` (e.g. `phone` → `{{sender_phone}}`, `github` → `{{sender_github}}`).
   - Keys are case-insensitive and spaces inside the braces are fine: `{{ Name }}`.
 - **Fallbacks:** `{{company|your company}}` uses the fallback when the value is missing *or* empty. `{{job_link|}}` is an explicit blank fallback. A fallback containing a comma or other characters is fine (it may not contain `{` or `}`).
-- **Missing value, no fallback:** if the column doesn't exist at all and isn't a sender field, the row is marked `error`; the template preflight also lists the missing column in the problem bar. If the column exists but this row's cell is empty, the placeholder renders as nothing and the preview shows a yellow warning.
+- **Missing value, no fallback:** if the column doesn't exist at all and isn't a sender field or computed field (`skills`), the row is marked `error`; the template preflight also lists the missing column in the problem bar. `skills` comes from the contact row or the role's defaults.
 - **Header safety:** newlines in values are collapsed to spaces in the Subject and display names, so a stray newline in the CSV can't inject headers.
 - Sender placeholders only exist when the key is present and non-empty in `[sender]`; give them a fallback if they're optional.
 
-The repo ships with nine ready-to-edit samples: `templates/mern.txt`, `templates/ai.txt`, `templates/python.txt`, `templates/software.txt`, `templates/tester.txt`, `templates/automation.txt`, `templates/sre.txt`, `templates/dotnet.txt` and `templates/network.txt`. Replace the wording with your own — keep it short, specific and honest.
+The repo also retains role-specific template samples (`ai.txt`, `python.txt`, `software.txt`, `tester.txt`, `automation.txt`, `sre.txt`, `dotnet.txt`, `network.txt`). They are not used by the example config; point a role at one if you want to customize its wording instead of using the shared template.
 
 ### Adding or renaming a role
 
@@ -193,6 +203,7 @@ The repo ships with nine ready-to-edit samples: `templates/mern.txt`, `templates
    [roles.data]
    template = "templates/data.txt"
    resumes = ["resumes/pritam_awatade_data_engineer.pdf"]
+   default_skills = ["SQL", "Python", "dbt"]
    aliases = ["data engineer", "data analyst", "data scientist"]
    ```
 

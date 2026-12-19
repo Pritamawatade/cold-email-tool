@@ -106,7 +106,16 @@ def test_sample_templates_render_cleanly_with_example_contacts() -> None:
         role = config.role_for(contact.role_raw)
         assert role is not None, contact.role_raw
         tpl = load_template(role.template)
-        subject, body, unresolved, empty = render_template(tpl, {**sender, **contact.fields})
+        skills = [skill.strip() for skill in contact.fields.get("skills", "").split(";") if skill.strip()]
+        if not skills:
+            skills = list(role.default_skills)
+        context = {
+            **sender,
+            **contact.fields,
+            "role": contact.role_raw,
+            "skills": ", ".join(skills),
+        }
+        subject, body, unresolved, empty = render_template(tpl, context)
         assert unresolved == [], contact.email
         assert empty == [], contact.email
         assert "{{" not in subject and "{{" not in body
