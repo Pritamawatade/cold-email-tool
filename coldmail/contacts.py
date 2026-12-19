@@ -13,7 +13,11 @@ if TYPE_CHECKING:
     from .templates import RenderedEmail
 
 REQUIRED_COLUMNS = ("email", "role")
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMAIL_RE = re.compile(
+    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@"
+    r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+)
 
 
 def normalize_header(name: str) -> str:
@@ -21,7 +25,14 @@ def normalize_header(name: str) -> str:
 
 
 def is_valid_email(value: str) -> bool:
-    return bool(EMAIL_RE.match(value))
+    if not isinstance(value, str) or not value or len(value) > 254:
+        return False
+    if not EMAIL_RE.match(value):
+        return False
+    local = value.partition("@")[0]
+    if len(local) > 64 or local.startswith(".") or local.endswith(".") or ".." in local:
+        return False
+    return True
 
 
 @dataclass
@@ -75,16 +86,21 @@ def load_contacts(path: Path) -> ContactFile:
         return ContactFile(path, [], [], [f"Contacts file not found: {path}"])
     try:
         text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as exc:
+        return ContactFile(path, [], [], [f"Contacts file is not valid UTF-8 {path}: {exc}"])
     except OSError as exc:
         return ContactFile(path, [], [], [f"Cannot read contacts file {path}: {exc}"])
 
     delimiter = _detect_delimiter(path, text[:8192])
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
     rows: list[tuple[int, list[str]]] = []
-    for row in reader:
-        if not any(cell.strip() for cell in row):
-            continue
-        rows.append((reader.line_num, row))
+    try:
+        for row in reader:
+            if not any(cell.strip() for cell in row):
+                continue
+            rows.append((reader.line_num, row))
+    except csv.Error as exc:
+        return ContactFile(path, [], [], [f"Cannot parse contacts file {path}: {exc}"], delimiter)
     if not rows:
         return ContactFile(path, [], [], [f"Contacts file is empty: {path}"], delimiter)
 

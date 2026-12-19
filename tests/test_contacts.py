@@ -13,11 +13,17 @@ def test_header_normalization() -> None:
 
 def test_email_validation() -> None:
     assert is_valid_email("a@b.co")
-    assert is_valid_email("first.last+tag@sub.example.org")
+    assert is_valid_email("First.Last+tag@Sub.Example.ORG")
     assert not is_valid_email("nope")
     assert not is_valid_email("a@b")
     assert not is_valid_email("a b@c.com")
     assert not is_valid_email("a@b.com\nBcc: evil@x.com")
+    assert not is_valid_email("a@b.com,c@d.com")
+    assert not is_valid_email("a@b.com;c")
+    assert not is_valid_email(".leading@example.com")
+    assert not is_valid_email("a..b@example.com")
+    assert not is_valid_email("a@-bad.example.com")
+    assert not is_valid_email("x" * 65 + "@example.com")
 
 
 def test_loads_csv_rows_and_skips_blank_lines(tmp_path: Path) -> None:
@@ -120,3 +126,19 @@ def test_resume_override_and_duplicate_columns(tmp_path: Path) -> None:
     contact = result.contacts[0]
     assert contact.resume_override == ("resumes/a.pdf", "resumes/b.pdf")
     assert contact.fields["resume"] == "resumes/a.pdf; resumes/b.pdf"
+
+
+def test_invalid_utf8_contacts_file_reports_problem_instead_of_crashing(tmp_path: Path) -> None:
+    path = tmp_path / "contacts.csv"
+    path.write_bytes(b"email,role\n\xff\xfe@x.test,MERN\n")
+    result = load_contacts(path)
+    assert result.contacts == []
+    assert any("not valid UTF-8" in problem for problem in result.problems)
+
+
+def test_oversized_csv_field_reports_problem_instead_of_crashing(tmp_path: Path) -> None:
+    path = tmp_path / "contacts.csv"
+    path.write_text("email,role,notes\na@x.test,MERN," + "x" * 200_000 + "\n", encoding="utf-8")
+    result = load_contacts(path)
+    assert result.contacts == []
+    assert any("Cannot parse contacts file" in problem for problem in result.problems)

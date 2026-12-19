@@ -40,16 +40,20 @@ def mime_type_for(path: Path) -> tuple[str, str]:
     return maintype, subtype or "octet-stream"
 
 
+def _slug_part(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+
+
 def _slug(rendered: RenderedEmail) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", (rendered.to_name or "").lower()).strip("-")
+    slug = _slug_part(rendered.to_name or "")
     if not slug:
-        slug = re.sub(r"[^a-z0-9]+", "-", rendered.to_email.split("@")[0].lower()).strip("-")
-    return slug or "contact"
+        slug = _slug_part(rendered.to_email.split("@")[0])
+    return slug[:80].rstrip("-") or "contact"
 
 
 def build_message(rendered: RenderedEmail, config: Config) -> EmailMessage:
     message = EmailMessage()
-    sender_email = config.from_email or "you@localhost"
+    sender_email = sanitize_header(config.from_email) or "you@localhost"
     from_name = sanitize_header(config.from_name)
     message["From"] = formataddr((from_name, sender_email)) if from_name else sender_email
     to_name = sanitize_header(rendered.to_name)
@@ -74,7 +78,8 @@ def build_message(rendered: RenderedEmail, config: Config) -> EmailMessage:
                 f"(reached {total_size} bytes at {path.name})"
             )
         maintype, subtype = mime_type_for(path)
-        message.add_attachment(path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name)
+        filename = sanitize_header(path.name) or "attachment"
+        message.add_attachment(path.read_bytes(), maintype=maintype, subtype=subtype, filename=filename)
     return message
 
 
@@ -127,7 +132,7 @@ class SmtpSender:
         except smtplib.SMTPAuthenticationError as exc:
             self.close()
             raise FatalSendError(auth_error_message(cfg, exc)) from None
-        except (smtplib.SMTPException, OSError, ssl.SSLError) as exc:
+        except (smtplib.SMTPException, OSError, ssl.SSLError, ValueError, UnicodeError) as exc:
             self.close()
             raise FatalSendError(f"Could not connect to {cfg.smtp_host}:{cfg.smtp_port}: {exc}") from None
 
@@ -150,4 +155,6 @@ class SmtpSender:
     def send(self, message: EmailMessage, to_email: str) -> None:
         if self._smtp is None:
             raise FatalSendError("Not connected to the SMTP server")
-        self._smtp.send_message(message, from_addr=self.config.from_email, to_addrs=[to_email])
+        recipient = sanitize_header(to_email)
+        sender = sanitize_header(self.config.from_email)
+        self._smtp.send_message(message, from_addr=sender, to_addrs=[recipient])

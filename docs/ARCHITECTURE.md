@@ -42,9 +42,17 @@ Python requirement: `>=3.11`.
   - `password`: optional; env var `COLDMAIL_SMTP_PASSWORD` takes precedence.
     `password_source` records `env COLDMAIL_SMTP_PASSWORD`, `config.toml`, or
     `missing`.
-- `[sender]`: `name`, `email`; every other non-`name`/non-`email` key whose value
-  is a string becomes placeholder `sender_<key>` (keys with non-string values
-  are ignored). `sender_context()` also sets `sender_name` and `sender_email`.
+- `[sender]`: `name`, `email`; keys are matched case-insensitively (normalized
+  lower-case; conflicting case variants become a problem). Every other
+  non-`name`/non-`email` key whose value is a string becomes lowercase
+  placeholder `sender_<key>` (keys with non-string values are ignored).
+  `sender_context()` also sets `sender_name` and `sender_email`. `email` is
+  validated as an address (invalid/multiline values become problems).
+- `[smtp] host`/`username` reject whitespace/control characters; invalid path
+  values (including unresolvable `~user` paths) become problems instead of
+  crashing `load_config()`.
+- The config is read as UTF-8 with optional BOM; invalid UTF-8 raises
+  `ConfigError`.
 - `[sending]`:
   - `delay_seconds`: finite number >= 0, default 20.
   - `smtp_timeout`: finite number > 0, default 30, passed to SMTP connect.
@@ -65,7 +73,9 @@ Python requirement: `>=3.11`.
 
 ## Contacts (`contacts.py`)
 
-- Files are read as UTF-8 with optional BOM (`utf-8-sig`).
+- Files are read as UTF-8 with optional BOM (`utf-8-sig`); invalid UTF-8 or
+  CSV parse errors (for example an over-limit field) return a `ContactFile`
+  problem instead of raising.
 - Delimiter: `.tsv`/`.tab` extension forces tab; otherwise `csv.Sniffer` tries
   `,`, `;`, `\t`; falls back to comma.
 - Blank rows are skipped. Header cells are normalized via
@@ -81,13 +91,17 @@ Python requirement: `>=3.11`.
 - `skills` cell: split on `;`, trimmed, and joined for rendering. Empty or absent
   cells use the matched role's `default_skills`.
 - Structural errors set `contact.status = "error"` and `status_detail` for empty
-  email or invalid email (simple `^[^@\s]+@[^@\s]+\.[^@\s]+$`). A blank role is
-  left for queue building to resolve to the configured `software` role.
+  email or invalid email (ASCII local/domain, one `@`, dotted domain, length and
+  dot-placement checks; rejects whitespace, control characters and address
+  separators like `,`/`;`). A blank role is left for queue building to resolve
+  to the configured `software` role.
 - `Contact.selectable` is true only for `ready`, `previewed`, `failed`.
   `display_name` is `name` or fallback `email`.
 
 ## Templates (`templates.py`)
 
+- Templates are read as UTF-8 with optional BOM (`utf-8-sig`); invalid UTF-8
+  raises `TemplateError`.
 - Format: first non-empty line must be `Subject: ...` (case-insensitive
   `subject:`), followed by the body. Empty template, bad first line, or empty
   subject raise `TemplateError`.
@@ -105,9 +119,9 @@ Python requirement: `>=3.11`.
     - has fallback -> fallback;
     - no fallback -> left literally and added to `unresolved` (row error).
 - `render_template()` renders subject and body, dedupes unresolved/empty lists,
-  sanitizes subject with `sanitize_header()` (collapses all whitespace including
-  newlines to single spaces, strips ends — prevents header injection), and
-  ensures the body ends with `\n`.
+  sanitizes subject with `sanitize_header()` (replaces control characters with
+  spaces, collapses all whitespace including newlines to single spaces, strips
+  ends — prevents header injection), and ensures the body ends with `\n`.
 - `RenderedEmail` carries recipient, role key, rendered subject/body,
   attachment `Path` tuple, template path, and warnings.
 
@@ -144,7 +158,8 @@ Order of work:
      well."`, else `""`. It is merged into the render context after contact
      fields, so it overrides any contact column of the same name. This is
      injected in `service.build_queue()`.
-   - Context = `sender_context()`, then `contact.fields`, then the display role
+   - Context = `contact.fields`, then `sender_context()` (so an untrusted contact
+     column cannot spoof `sender_*` identity), then the display role
      (`Software Developer` when blank), normalized skills, and
      `pune_interview`. A row's semicolon-separated skills override role defaults.
      (All contact columns are available as placeholders.)
@@ -201,9 +216,9 @@ or `previewed`. `cancel` is a `threading.Event`. `BatchOutcome` holds `results`
 ### Live run (`dry_run=False`)
 
 1. If already cancelled before start -> cancelled outcome.
-2. Check `config.live_problems(include_lock=False)` (host, username, password,
-   sender email). Any problem aborts with `fatal_error` before connecting.
-   (The TUI separately checks `include_lock=True` before starting a live batch.)
+2. Check `config.live_problems(include_lock=True)` (dry-run lock, host, username,
+   password, valid sender email). Any problem aborts with `fatal_error` before
+   connecting. (The TUI also checks this before showing the confirmation modal.)
 3. Create `SmtpSender(config)` and `connect()`. Connection/login failure is a
    `FatalSendError` -> outcome `fatal_error`, nothing logged.
 4. Reuse one connection for all messages:
@@ -216,7 +231,10 @@ or `previewed`. `cancel` is a `threading.Event`. `BatchOutcome` holds `results`
    - Other `SMTPException`/`OSError` for a recipient logs a `failed` entry and
      continues with next contact.
    - Success: appends a `sent` entry to the sent log with timestamp, email, role,
-     subject, status, message_id, attachments; emits `sent`.
+     subject, status, message_id, attachments; emits `sent`. If the log write
+     fails after the SMTP send, the result is still reported `sent` but the
+     batch stops with a `fatal_error` explaining the log failure (avoiding a
+     resend).
    - Between successful sends (not after the last item), waits via
      `cancel.wait(sleep_for)` where `sleep_for` is `delay` if given else
      `config.delay_seconds`. Rows that fail with a per-recipient error skip the
@@ -233,12 +251,14 @@ or `previewed`. `cancel` is a `threading.Event`. `BatchOutcome` holds `results`
   `.jpg`, `.jpeg`; then `mimetypes.guess_type`; fallback
   `application/octet-stream`.
 - `_slug(rendered)`: lowercase name with non-alphanumerics collapsed to `-`;
-  falls back to email local part; final fallback `contact`. Used in `.eml` names.
+  truncates to 80 characters; falls back to email local part; final fallback
+  `contact`. Used in `.eml` names.
 - `build_message(rendered, config)`:
   - `From`: `formataddr(sender_name, sender_email)` (or bare email).
   - `To`: `formataddr(to_name, to_email)` if name present.
   - `Subject`, `Date`, unique `Message-ID` with sender's domain.
-  - `sanitize_header()` applied to From name, To name/email, Subject.
+  - `sanitize_header()` applied to From name/email, To name/email, Subject, and
+    attachment filenames (control characters removed, whitespace collapsed).
   - Text body + attachments. Before reading each attachment, `stat()` and add
     to a running total; if total > `MAX_ATTACHMENT_SIZE`, raise
     `FatalSendError`. Keeps attachment bytes out of memory when over limit.
@@ -262,10 +282,12 @@ or `previewed`. `cancel` is a `threading.Event`. `BatchOutcome` holds `results`
 - JSONL, one record per line, appended with `{"timestamp": now_iso(), **entry}`
   using UTF-8, flush on write. Parent dir created if needed.
 - `_iter_entries()` streams line by line; missing/unreadable files yield
-  nothing; blank lines and invalid JSON lines are skipped; non-dict JSON is
-  skipped.
+  nothing; invalid UTF-8 bytes are replaced so a corrupted line cannot crash
+  queue building; blank lines and invalid JSON lines are skipped; non-dict JSON
+  is skipped.
 - `sent_emails(path)`: set of lower-cased `.strip()` emails from entries where
-  `status == "sent"`. Failed entries intentionally do not block future sends.
+  the case-insensitive status is `"sent"`. Failed entries intentionally do not
+  block future sends.
 - Sent entries include `email`, `role`, `subject`, `status`, `message_id`,
   `attachments`. Failed entries include `error`, `message_id`, and no
   attachments.
@@ -336,26 +358,31 @@ Commands:
    explanatory modal. Only the TUI can send live.
 2. **Password handling:** env `COLDMAIL_SMTP_PASSWORD` overrides config; empty
    means missing. Never log/print the password; CLI only shows its source.
-3. **Header injection:** `sanitize_header()` collapses CR/LF/TAB and whitespace on
-   subject, recipient name/email, and sender name; template rendering sanitizes
-   the subject.
+3. **Header injection:** `sanitize_header()` strips control characters and
+   collapses CR/LF/TAB and whitespace on subject, recipient name/email, sender
+   name/email, and attachment filenames; template rendering sanitizes the
+   subject. Config validates sender email and SMTP host/username characters.
 4. **Path traversal:** per-row `resume` overrides must resolve inside the config
-   directory; `../` and absolute outside paths become row errors. (Role resumes
-   in config are trusted config paths and are not restricted.)
+   directory; `../`, absolute outside paths, and unresolvable paths become row
+   errors. (Role resumes in config are trusted config paths and are not
+   restricted.)
 5. **Attachment size:** 25 MB total per message, checked during queue build and
    again at message build. Test monkeypatching of `MAX_ATTACHMENT_SIZE` works via
    module attributes.
 6. **No accidental sends in dry run:** dry-run path never constructs the SMTP
    sender and never appends to the sent log. It writes only `.eml` files under
-   the configured outbox.
+   the configured outbox. `run_batch(dry_run=False)` itself also refuses when
+   `config.dry_run` is true.
 7. **Dedupe:** duplicate addresses in one contacts file are skipped after the
-   first; addresses with a successful sent-log entry are marked `sent` and
-   deselected.
+   first (case-insensitively); addresses with a successful sent-log entry
+   (case-insensitively) are marked `sent` and deselected.
 8. **Fatal vs per-row failures:** authentication/connect/fatal build errors stop
    a live batch; recipient-level SMTP errors mark that row failed, log `failed`,
    and continue. A single disconnect during `send` gets one reconnect+retry.
-9. **TUI resilience:** exceptions in the worker are surfaced as fatal errors;
-   config load errors show a friendly error state, not a crash.
+9. **TUI/CLI resilience:** exceptions in the worker are surfaced as fatal errors;
+   config load errors show a friendly error state, not a crash. User-controlled
+   text is rendered as literal Rich `Text`/`markup=False` so source data such as
+   `[/]` cannot trigger Rich `MarkupError`.
 
 ## Extending the project
 

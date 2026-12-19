@@ -263,3 +263,25 @@ def test_dry_run_reports_oversized_attachment_as_failed_row(project: Path, fake_
     assert ("hr@acme.test", "failed") in events
     assert fake_smtp["instances"] == []
     assert not list((project / "outbox").glob("*.eml"))
+
+
+def test_run_batch_respects_dry_run_lock(project: Path, fake_smtp: dict) -> None:
+    config, queue = setup(project)
+    config.dry_run = True
+    outcome = run_batch(config, queue.selected_items(), dry_run=False)
+    assert outcome.results == []
+    assert outcome.fatal_error is not None and "dry_run = false" in outcome.fatal_error
+    assert fake_smtp["instances"] == []
+
+
+def test_successful_send_stops_cleanly_if_sent_log_cannot_be_written(project: Path, fake_smtp: dict, monkeypatch) -> None:
+    config, queue = setup(project)
+
+    def broken_append(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("coldmail.service.append_entry", broken_append)
+    outcome = run_batch(config, queue.selected_items(), dry_run=False)
+    assert [(r.email, r.ok, r.status) for r in outcome.results] == [("hr@acme.test", True, "sent")]
+    assert outcome.fatal_error is not None and "could not write sent log" in outcome.fatal_error
+    assert [m["to"] for m in fake_smtp["instances"][0].sent] == ["hr@acme.test"]

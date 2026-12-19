@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .contacts import is_valid_email
+
 PASSWORD_ENV = "COLDMAIL_SMTP_PASSWORD"
 SECURITY_MODES = ("ssl", "starttls", "none")
 DEFAULT_PORTS = {"ssl": 465, "starttls": 587, "none": 25}
@@ -62,11 +64,14 @@ class ConfigError(Exception):
 
 def resolve_path(base_dir: Path, value: str, *, restrict_to_base: bool = False) -> Path:
     """Resolve a path relative to base_dir, optionally rejecting paths outside it."""
-    path = Path(value).expanduser()
-    if path.is_absolute():
-        resolved = path.resolve()
-    else:
-        resolved = (base_dir / path).resolve()
+    try:
+        path = Path(value).expanduser()
+        if path.is_absolute():
+            resolved = path.resolve()
+        else:
+            resolved = (base_dir / path).resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ValueError(f"Invalid path {value!r}: {exc}") from None
     if restrict_to_base:
         try:
             resolved.relative_to(base_dir.resolve())
@@ -99,7 +104,7 @@ class Config:
     smtp_port: int = 465
     smtp_security: str = "ssl"
     smtp_username: str = ""
-    smtp_password: str | None = None
+    smtp_password: str | None = field(default=None, repr=False)
     password_source: str = "missing"
     smtp_timeout: float = 30.0
     from_name: str = ""
@@ -128,7 +133,7 @@ class Config:
             context["sender_email"] = self.from_email
         for key, value in self.sender_fields.items():
             if value:
-                context[f"sender_{key}"] = value
+                context[f"sender_{key.strip().lower()}"] = value
         return context
 
     def live_problems(self, *, include_lock: bool = True) -> list[str]:
@@ -147,6 +152,8 @@ class Config:
             )
         if not self.from_email:
             problems.append("[sender] email is missing in config.toml")
+        elif not is_valid_email(self.from_email):
+            problems.append(f"[sender] email is not a valid email address: {self.from_email!r}")
         return problems
 
 
@@ -158,9 +165,11 @@ def load_config(path: Path | str) -> Config:
             "Copy the example first:  cp config.example.toml config.toml  — then edit it."
         )
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"Config file {path} is not valid TOML: {exc}") from None
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"Config file {path} is not valid UTF-8: {exc}") from None
     except OSError as exc:
         raise ConfigError(f"Cannot read config file {path}: {exc}") from None
 
@@ -181,13 +190,24 @@ def load_config(path: Path | str) -> Config:
         problems.append(f"[{section_name}] {key} must be a string")
         return default
 
+    def path_setting(section: dict[str, Any], key: str, default: str) -> Path:
+        value = text(section, "paths", key, default)
+        try:
+            return resolve_path(base_dir, value)
+        except ValueError as exc:
+            problems.append(f"[paths] {key}: {exc}")
+            return resolve_path(base_dir, default)
+
     paths = table("paths")
-    contacts_file = resolve_path(base_dir, text(paths, "paths", "contacts", "contacts.csv"))
-    sent_log = resolve_path(base_dir, text(paths, "paths", "sent_log", "sent_log.jsonl"))
-    outbox_dir = resolve_path(base_dir, text(paths, "paths", "outbox", "outbox"))
+    contacts_file = path_setting(paths, "contacts", "contacts.csv")
+    sent_log = path_setting(paths, "sent_log", "sent_log.jsonl")
+    outbox_dir = path_setting(paths, "outbox", "outbox")
 
     smtp = table("smtp")
     smtp_host = text(smtp, "smtp", "host")
+    if smtp_host and any(ch.isspace() or not ch.isprintable() for ch in smtp_host):
+        problems.append(f"[smtp] host contains whitespace or control characters: {smtp_host!r}")
+        smtp_host = ""
     security = text(smtp, "smtp", "security", "ssl").lower()
     if security not in SECURITY_MODES:
         problems.append(f"[smtp] security must be one of {', '.join(SECURITY_MODES)} (got {security!r})")
@@ -199,13 +219,24 @@ def load_config(path: Path | str) -> Config:
     smtp_username = text(smtp, "smtp", "username")
 
     sender = table("sender")
-    from_name = text(sender, "sender", "name")
-    from_email = text(sender, "sender", "email")
+    normalized_sender: dict[str, Any] = {}
+    for raw_key, value in sender.items():
+        key = raw_key.strip().lower()
+        if key in normalized_sender:
+            problems.append(f"[sender] key {raw_key!r} duplicates another key (keys are case-insensitive)")
+            continue
+        normalized_sender[key] = value
+    from_name = text(normalized_sender, "sender", "name")
+    from_email = text(normalized_sender, "sender", "email")
+    if from_email and not is_valid_email(from_email):
+        problems.append(f"[sender] email is not a valid email address: {from_email!r}")
     if not smtp_username:
         smtp_username = from_email
+    if smtp_username and any(ch.isspace() or not ch.isprintable() for ch in smtp_username):
+        problems.append(f"[smtp] username contains whitespace or control characters: {smtp_username!r}")
     sender_fields = {
         key: value.strip()
-        for key, value in sender.items()
+        for key, value in normalized_sender.items()
         if key not in ("name", "email") and isinstance(value, str)
     }
 
@@ -258,14 +289,25 @@ def load_config(path: Path | str) -> Config:
             problems.append(f'[roles.{raw_key}] `template` is required (e.g. "templates/{key}.txt")')
             template_path = base_dir / f"templates/{key}.txt"
         else:
-            template_path = resolve_path(base_dir, template_value.strip())
+            try:
+                template_path = resolve_path(base_dir, template_value.strip())
+            except ValueError as exc:
+                problems.append(f"[roles.{raw_key}] invalid `template` path: {exc}")
+                template_path = base_dir / f"templates/{key}.txt"
 
         raw_resumes = raw_role.get("resumes", [])
         resumes: list[Path] = []
         if not isinstance(raw_resumes, list) or not all(isinstance(r, str) for r in raw_resumes):
             problems.append(f"[roles.{raw_key}] `resumes` must be a list of file paths")
         else:
-            resumes = [resolve_path(base_dir, r.strip()) for r in raw_resumes if r.strip()]
+            for raw_resume in raw_resumes:
+                value = raw_resume.strip()
+                if not value:
+                    continue
+                try:
+                    resumes.append(resolve_path(base_dir, value))
+                except ValueError as exc:
+                    problems.append(f"[roles.{raw_key}] invalid resume path: {exc}")
             if not resumes:
                 problems.append(f"[roles.{raw_key}] needs at least one resume path in `resumes`")
 

@@ -364,3 +364,38 @@ def test_oversized_attachments_become_row_errors(project: Path, monkeypatch) -> 
     assert all("over the" in c.status_detail and "limit" in c.status_detail for c in queue.contacts)
     assert all(c.selected is False for c in queue.contacts)
     assert queue.selected_items() == []
+
+
+def test_unusual_resume_path_and_invalid_template_utf8_are_row_errors(project: Path) -> None:
+    (project / "templates" / "ai.txt").write_bytes(b"Subject: hi\n\n\xff")
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location,resume\n"
+        "a@x.test,A,Acme,MERN,Remote,~no_such_coldmail_user_12345/r.pdf\n"
+        "b@x.test,B,Beta,AI,Remote,\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    contacts = by_email(queue)
+    assert contacts["a@x.test"].status == "error"
+    assert "Invalid path" in contacts["a@x.test"].status_detail
+    assert contacts["b@x.test"].status == "error"
+    assert "not valid UTF-8" in contacts["b@x.test"].status_detail
+    assert any("not valid UTF-8" in problem for problem in queue.problems)
+
+
+def test_contact_row_cannot_override_sender_placeholders(project: Path) -> None:
+    (project / "templates" / "mern.txt").write_text(
+        "Subject: Hi {{name}}\n\nFrom {{sender_name}} / {{sender_email}}\n",
+        encoding="utf-8",
+    )
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location,sender_name,sender_email\n"
+        "hr@acme.test,Priya,Acme,MERN,Remote,Spoofed,fake@evil.test\n",
+        encoding="utf-8",
+    )
+    queue = build_queue(load_config(project / "config.toml"))
+    rendered = queue.contacts[0].rendered
+    assert rendered is not None
+    assert "From Test Sender / me@test.test" in rendered.body
+    assert "Spoofed" not in rendered.body
+    assert "fake@evil.test" not in rendered.body

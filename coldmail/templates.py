@@ -18,7 +18,8 @@ _SUBJECT_RE = re.compile(r"^\s*subject\s*:\s*(.*)$", re.IGNORECASE)
 
 def sanitize_header(value: str) -> str:
     """Collapse whitespace (including newlines) so a value cannot inject extra headers."""
-    return re.sub(r"\s+", " ", value).strip()
+    cleaned = "".join(ch if ch.isprintable() else " " for ch in value)
+    return re.sub(r"\s+", " ", cleaned).strip()
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,7 @@ class RenderedEmail:
 
 
 def parse_template(text: str, path: Path) -> Template:
-    lines = text.splitlines()
+    lines = text.lstrip("\ufeff").splitlines()
     subject: str | None = None
     body_start = 0
     for i, line in enumerate(lines):
@@ -70,9 +71,11 @@ def parse_template(text: str, path: Path) -> Template:
 
 def load_template(path: Path) -> Template:
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         raise TemplateError(f"template not found: {path}") from None
+    except UnicodeDecodeError as exc:
+        raise TemplateError(f"template {path} is not valid UTF-8: {exc}") from None
     except OSError as exc:
         raise TemplateError(f"cannot read template {path}: {exc}") from None
     return parse_template(text, path)

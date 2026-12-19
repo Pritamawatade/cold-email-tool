@@ -29,3 +29,13 @@ def test_malformed_lines_are_ignored(tmp_path: Path) -> None:
     log.write_text('not json\n\n[1,2]\n{"email":"a@x.test","status":"sent"}\n{broken\n', encoding="utf-8")
     assert sent_emails(log) == {"a@x.test"}
     assert len(load_entries(log)) == 1
+
+
+def test_invalid_utf8_sent_log_does_not_crash_and_status_is_case_insensitive(tmp_path: Path) -> None:
+    log = tmp_path / "sent_log.jsonl"
+    log.write_bytes(
+        b'{"email":"A@X.test","status":"SENT"}\n'
+        b'\xff\xfe broken line\n'
+        b'{"email":"b@x.test","status":"sent"}\n'
+    )
+    assert sent_emails(log) == {"a@x.test", "b@x.test"}

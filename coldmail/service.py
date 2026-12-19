@@ -141,8 +141,8 @@ def build_queue(config: Config) -> Queue:
             contact.selected = False
             continue
         context = {
-            **sender_ctx,
             **contact.fields,
+            **sender_ctx,
             "role": contact.role_raw or "Software Developer",
             "skills": ", ".join(skills),
             "pune_interview": pune_interview,
@@ -166,7 +166,7 @@ def build_queue(config: Config) -> Queue:
                     resolve_path(config.base_dir, value, restrict_to_base=True)
                     for value in contact.resume_override
                 ]
-            except ValueError as exc:
+            except (ValueError, OSError, RuntimeError) as exc:
                 contact.status = "error"
                 contact.status_detail = str(exc)
                 contact.selected = False
@@ -303,7 +303,7 @@ def run_batch(
         outcome.cancelled = True
         return outcome
 
-    prerequisites = config.live_problems(include_lock=False)
+    prerequisites = config.live_problems(include_lock=True)
     if prerequisites:
         outcome.fatal_error = "; ".join(prerequisites)
         return outcome
@@ -339,34 +339,45 @@ def run_batch(
                 break
             except (smtplib.SMTPException, OSError) as exc:
                 detail = f"{type(exc).__name__}: {exc}"
+                try:
+                    append_entry(
+                        config.sent_log,
+                        {
+                            "email": contact.email,
+                            "role": contact.role_key,
+                            "subject": contact.rendered.subject,
+                            "status": "failed",
+                            "error": detail,
+                            "message_id": message_id,
+                        },
+                    )
+                except OSError as log_exc:
+                    detail += f" (could not write sent log: {log_exc})"
+                outcome.results.append(SendResult(contact.index, contact.email, contact.name, False, "failed", detail))
+                progress(contact, "failed", detail)
+                continue
+
+            log_error: OSError | None = None
+            try:
                 append_entry(
                     config.sent_log,
                     {
                         "email": contact.email,
                         "role": contact.role_key,
                         "subject": contact.rendered.subject,
-                        "status": "failed",
-                        "error": detail,
+                        "status": "sent",
                         "message_id": message_id,
+                        "attachments": [path.name for path in contact.rendered.attachments],
                     },
                 )
-                outcome.results.append(SendResult(contact.index, contact.email, contact.name, False, "failed", detail))
-                progress(contact, "failed", detail)
-                continue
-
-            append_entry(
-                config.sent_log,
-                {
-                    "email": contact.email,
-                    "role": contact.role_key,
-                    "subject": contact.rendered.subject,
-                    "status": "sent",
-                    "message_id": message_id,
-                    "attachments": [path.name for path in contact.rendered.attachments],
-                },
-            )
-            outcome.results.append(SendResult(contact.index, contact.email, contact.name, True, "sent", ""))
-            progress(contact, "sent", "")
+            except OSError as exc:
+                log_error = exc
+            detail = f"email sent but could not write sent log: {log_error}" if log_error else ""
+            outcome.results.append(SendResult(contact.index, contact.email, contact.name, True, "sent", detail))
+            progress(contact, "sent", detail)
+            if log_error is not None:
+                outcome.fatal_error = f"Sent to {contact.email} but could not write sent log: {log_error}"
+                break
             if position < len(items) - 1:
                 cancel.wait(sleep_for)
     finally:

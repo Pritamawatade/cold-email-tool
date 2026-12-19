@@ -184,3 +184,24 @@ def test_smtp_sender_connect_failure_is_fatal(project: Path, fake_smtp: dict) ->
     sender = SmtpSender(config)
     with pytest.raises(FatalSendError, match="Could not connect to smtp.test:465"):
         sender.connect()
+
+
+def test_build_message_sanitizes_sender_email_and_attachment_filename(project: Path) -> None:
+    config = load_config(project / "config.toml")
+    config.from_email = "me@test.test\r\nBcc: evil@x.test"
+    weird = project / "resumes" / "cv\r\nBcc: evil@x.test.pdf"
+    weird.write_bytes(b"%PDF weird")
+    rendered = make_rendered(project, attachments=(weird,))
+    msg = build_message(rendered, config)
+    assert "\n" not in msg["From"] and "\r" not in msg["From"]
+    assert "Bcc" not in msg.keys()
+    parts = list(msg.iter_parts())
+    assert parts[1].get_filename() == "cv Bcc: evil@x.test.pdf"
+
+
+def test_write_eml_truncates_very_long_contact_names(project: Path) -> None:
+    config = load_config(project / "config.toml")
+    rendered = make_rendered(project, to_name="x" * 300)
+    path = write_eml(rendered, config, project / "outbox", index=3)
+    assert path.is_file()
+    assert len(path.name) <= 4 + 80 + 4

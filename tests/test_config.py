@@ -228,3 +228,51 @@ def test_env_password_overrides_config(project: Path, monkeypatch: pytest.Monkey
     config = load_config(project / "config.toml")
     assert config.smtp_password == "from-env"
     assert config.password_source == "env COLDMAIL_SMTP_PASSWORD"
+
+
+def test_invalid_utf8_config_raises_config_error(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    path.write_bytes(b'[sender]\nname = "\xff"\n')
+    with pytest.raises(ConfigError, match="not valid UTF-8"):
+        load_config(path)
+
+
+def test_sender_keys_and_placeholders_are_case_insensitive(project: Path) -> None:
+    (project / "config.toml").write_text(
+        '[sender]\nName = "Me"\nEmail = "me@test.test"\nPhone = "+91 12345"\n\n'
+        '[roles.mern]\ntemplate = "templates/mern.txt"\nresumes = ["resumes/mern.pdf"]\n',
+        encoding="utf-8",
+    )
+    config = load_config(project / "config.toml")
+    assert config.problems == []
+    assert config.from_name == "Me"
+    assert config.from_email == "me@test.test"
+    assert config.sender_context()["sender_phone"] == "+91 12345"
+
+
+def test_invalid_sender_email_and_smtp_host_become_problems(project: Path) -> None:
+    (project / "config.toml").write_text(
+        '[smtp]\nhost = "smtp.test\\nBcc: x@y.test"\n\n'
+        '[sender]\nname = "Me"\nemail = "me@test.test\\nBcc: evil@x.test"\n\n'
+        '[roles.mern]\ntemplate = "templates/mern.txt"\nresumes = ["resumes/mern.pdf"]\n',
+        encoding="utf-8",
+    )
+    config = load_config(project / "config.toml")
+    blob = "\n".join(config.problems)
+    assert "[smtp] host contains whitespace or control characters" in blob
+    assert "[sender] email is not a valid email address" in blob
+    assert any("not a valid email" in problem for problem in config.live_problems(include_lock=False))
+
+
+def test_unresolvable_paths_become_problems_not_crashes(project: Path) -> None:
+    config_path = project / "config.toml"
+    config_path.write_text(
+        config_path.read_text(encoding="utf-8")
+        .replace('contacts = "contacts.csv"', 'contacts = "~no_such_coldmail_user_12345/contacts.csv"')
+        .replace('resumes = ["resumes/ai.pdf"]', 'resumes = ["~no_such_coldmail_user_12345/ai.pdf"]'),
+        encoding="utf-8",
+    )
+    config = load_config(config_path)
+    blob = "\n".join(config.problems)
+    assert "[paths] contacts: Invalid path" in blob
+    assert "invalid resume path" in blob
