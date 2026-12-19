@@ -140,10 +140,10 @@ Order of work:
    - Load template (cached); template error -> `error`, deselect.
    - **Pune interview placeholder:** if `re.search(r"\bpune\b", location,
      re.IGNORECASE)`, `pune_interview` is
-     `"I also live in Pune and if you want i am open for face to face interview as well"`,
-     else `""`. It is merged into the render context after contact fields, so it
-     overrides any contact column of the same name. This is injected in
-     `service.build_queue()`.
+     `"I also live in Pune. so I am available for face to face interviews as
+     well."`, else `""`. It is merged into the render context after contact
+     fields, so it overrides any contact column of the same name. This is
+     injected in `service.build_queue()`.
    - Context = `sender_context()`, then `contact.fields`, then the display role
      (`Software Developer` when blank), normalized skills, and
      `pune_interview`. A row's semicolon-separated skills override role defaults.

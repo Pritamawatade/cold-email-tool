@@ -1,22 +1,18 @@
-Subject: Application for {{role}} at {{company|your company}} in {{location|your area}}
+Subject:  Immediate joiner as {{role}} at {{company|your company}} in {{location|your area}} | IBM engineer
 
 Hi {{name|there}},
 
-I came across the opening for {{role}} at {{company|your company}} in {{location|your area}} and would like to apply.
+I came across the {{role}} opening at {{company|your company}} and wanted to reach out directly.
 
-I'm {{sender_name}}, currently working at IBM with 1+ years of experience. My experience aligns with the requirements for this role.
+I'm a software engineer with 1+ years of experience, currently working for IBM, working with {{skills}}. Alongside my professional experience, I've built and deployed 2 AI projects and a full-stack platform that has received 10k+ visits.
 
-I am serving my notice period and can join within 1 week. My work has involved {{skills}}.
-
-I would be excited to apply these skills at {{company|your company}}.
-
-I solved more than 400 DSA questions, 2 AI projects built and deployed, 10k+ site visits.
-
-Proof of work : https://pritam.tech/
-
-I attached my resume for your reference. I'd welcome a quick chat about how I can contribute to {{company|your company}}.
+I'm comfortable building and shipping production-ready software, and I'm currently serving my notice period, with the ability to join within a week.
 
 {{pune_interview|}}
+
+Portfolio: https://pritam.tech/
+
+I've attached my resume for context. Would you be open to a quick conversation if my background looks relevant?
 
 Best regards,
 {{sender_name}}

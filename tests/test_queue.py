@@ -153,6 +153,30 @@ def test_skills_defaults_work_without_a_skills_column(project: Path) -> None:
     assert "Skills: React, Node.js, Next.js" in queue.contacts[0].rendered.body
 
 
+def test_pune_interview_line_only_renders_for_pune_location(project: Path) -> None:
+    (project / "templates" / "mern.txt").write_text(
+        "Subject: {{role}}\n\n{{pune_interview|}}\n",
+        encoding="utf-8",
+    )
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "pune@x.test,A,Acme,MERN,Pune\n"
+        "other@x.test,B,Beta,MERN,Mumbai\n",
+        encoding="utf-8",
+    )
+
+    queue = build_queue(load_config(project / "config.toml"))
+    contacts = by_email(queue)
+
+    assert queue.problems == []
+    assert contacts["pune@x.test"].rendered is not None
+    assert "I also live in Pune. so I am available for face to face interviews as well." in (
+        contacts["pune@x.test"].rendered.body
+    )
+    assert contacts["other@x.test"].rendered is not None
+    assert "I also live in Pune." not in contacts["other@x.test"].rendered.body
+
+
 def test_duplicate_rows_are_skipped_case_insensitively(project: Path) -> None:
     (project / "contacts.csv").write_text(
         "email,name,company,role,location\n"

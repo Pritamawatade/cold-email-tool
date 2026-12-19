@@ -121,7 +121,7 @@ def build_queue(config: Config) -> Queue:
             continue
 
         pune_interview = (
-            "I also live in Pune and if you want i am open for face to face interview as well"
+            "I also live in Pune. so I am available for face to face interviews as well."
             if re.search(r"\bpune\b", contact.location, re.IGNORECASE)
             else ""
         )

@@ -110,8 +110,9 @@ load_config(config.toml)
 - Optional `skills` contact column accepts up to three semicolon-separated
   technology names; blank/absent values use each role's `default_skills`.
 - Per-row injected placeholder: `pune_interview`. If `location` matches the word
-  `Pune` (case-insensitive), it renders a Pune interview sentence; otherwise it
-  is empty. The MERN template uses `{{pune_interview|}}` (optional).
+  `Pune` (case-insensitive), it renders “I also live in Pune. so I am available
+  for face to face interviews as well.”; otherwise it is empty. The shared
+  template uses `{{pune_interview|}}` (optional).
 - Contact statuses: `ready`, `previewed`, `failed`, `duplicate`, `sent`, `error`,
   plus transient `sending` in the UI. Only `ready`, `previewed`, `failed` are
   selectable. `failed` and `previewed` stay selectable for retry/re-run.
