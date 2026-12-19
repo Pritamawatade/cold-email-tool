@@ -92,6 +92,18 @@ def test_render_template_dedupes_issues() -> None:
 
 def test_sanitize_header() -> None:
     assert sanitize_header("  Hello\r\nBcc: x@y.test\t world  ") == "Hello Bcc: x@y.test world"
+    assert sanitize_header("Hello\x00\x7fworld") == "Hello world"
+
+
+def test_load_template_handles_bom_and_invalid_utf8(tmp_path: Path) -> None:
+    bom = tmp_path / "bom.txt"
+    bom.write_bytes(b"\xef\xbb\xbfSubject: BOM works\n\nBody\n")
+    assert load_template(bom).subject == "BOM works"
+
+    bad = tmp_path / "bad.txt"
+    bad.write_bytes(b"Subject: hi\n\n\xff\xfe")
+    with pytest.raises(TemplateError, match="not valid UTF-8"):
+        load_template(bad)
 
 
 def test_sample_templates_render_cleanly_with_example_contacts() -> None:

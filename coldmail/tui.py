@@ -455,12 +455,12 @@ class ColdMailApp(App[None]):
         table.clear()
         for contact in contacts:
             table.add_row(
-                self._sel_cell(contact),
-                str(contact.index),
+                Text(self._sel_cell(contact)),
+                Text(str(contact.index)),
                 self._status_cell(contact),
-                contact.display_name,
-                contact.email,
-                contact.role_key or contact.role_raw or "—",
+                Text(contact.display_name),
+                Text(contact.email),
+                Text(contact.role_key or contact.role_raw or "—"),
                 key=str(contact.index),
             )
 
@@ -490,7 +490,7 @@ class ColdMailApp(App[None]):
         table = self.query_one("#table", DataTable)
         key = str(contact.index)
         try:
-            table.update_cell(key, "sel", self._sel_cell(contact), update_width=False)
+            table.update_cell(key, "sel", Text(self._sel_cell(contact)), update_width=False)
             table.update_cell(key, "status", self._status_cell(contact), update_width=False)
         except Exception:
             return
@@ -719,7 +719,11 @@ class ColdMailApp(App[None]):
             return
         items = self._selected_ready()
         if not items:
-            self.notify("Nothing selected. Use x to select rows (a = all, n = none).", severity="warning")
+            self.notify(
+                "Nothing selected. Use x to select rows (a = all, n = none).",
+                severity="warning",
+                markup=False,
+            )
             return
 
         def on_result(confirmed: bool | None) -> None:
@@ -741,7 +745,11 @@ class ColdMailApp(App[None]):
             return
         items = self._selected_ready()
         if not items:
-            self.notify("Nothing selected. Use x to select rows (a = all, n = none).", severity="warning")
+            self.notify(
+                "Nothing selected. Use x to select rows (a = all, n = none).",
+                severity="warning",
+                markup=False,
+            )
             return
 
         def on_result(confirmed: bool | None) -> None:
@@ -873,15 +881,17 @@ class ColdMailApp(App[None]):
         self._show_preview(current)
 
         if outcome.fatal_error:
-            self.notify(outcome.fatal_error, title="Batch stopped", severity="error", timeout=12)
+            self.notify(outcome.fatal_error, title="Batch stopped", severity="error", timeout=12, markup=False)
         elif dry_run:
             self.notify(
                 f"Dry run: {ok_count} preview(s) written, {failed_count} failed.",
                 severity="information" if failed_count == 0 else "warning",
+                markup=False,
             )
         else:
             self.notify(
                 f"Sent {ok_count} email(s), {failed_count} failed."
                 + (" Cancelled." if outcome.cancelled else ""),
                 severity="information" if complete else "warning",
+                markup=False,
             )

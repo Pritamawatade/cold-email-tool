@@ -90,24 +90,30 @@ def cmd_check(config_path: Path, console: Console | None = None) -> int:
     summary = Table.grid(padding=(0, 2))
     summary.add_column(style="bold")
     summary.add_column()
-    summary.add_row("Config", str(config.path))
-    summary.add_row("Contacts", f"{display_path(config.contacts_file, config.base_dir)}  ({len(queue.contacts)} row(s))")
-    summary.add_row("Sender", f"{config.from_name} <{config.from_email}>")
-    summary.add_row("SMTP", f"{config.smtp_host}:{config.smtp_port} ({config.smtp_security}) as {config.smtp_username}")
+    summary.add_row("Config", Text(str(config.path)))
+    summary.add_row(
+        "Contacts",
+        Text(f"{display_path(config.contacts_file, config.base_dir)}  ({len(queue.contacts)} row(s))"),
+    )
+    summary.add_row("Sender", Text(f"{config.from_name} <{config.from_email}>"))
+    summary.add_row(
+        "SMTP",
+        Text(f"{config.smtp_host}:{config.smtp_port} ({config.smtp_security}) as {config.smtp_username}"),
+    )
     summary.add_row(
         "Password",
-        f"from {config.password_source}" if config.smtp_password else Text("missing", style="red"),
+        Text(f"from {config.password_source}") if config.smtp_password else Text("missing", style="red"),
     )
     summary.add_row(
         "Sent log",
-        f"{display_path(config.sent_log, config.base_dir)}  ({already_sent} address(es) already sent)",
+        Text(f"{display_path(config.sent_log, config.base_dir)}  ({already_sent} address(es) already sent)"),
     )
-    summary.add_row("Outbox", display_path(config.outbox_dir, config.base_dir) + "/")
+    summary.add_row("Outbox", Text(display_path(config.outbox_dir, config.base_dir) + "/"))
     summary.add_row(
         "Live sending",
         Text("LOCKED (dry_run = true)", style="yellow") if config.dry_run else Text("ENABLED (dry_run = false)", style="red"),
     )
-    summary.add_row("Pacing", f"{config.delay_seconds:g}s between live emails")
+    summary.add_row("Pacing", Text(f"{config.delay_seconds:g}s between live emails"))
     console.print(summary)
     console.print()
 
@@ -119,10 +125,10 @@ def cmd_check(config_path: Path, console: Console | None = None) -> int:
         roles.add_column("Resumes")
         for role in config.roles.values():
             roles.add_row(
-                role.key,
-                ", ".join(role.aliases) or "—",
-                display_path(role.template, config.base_dir),
-                ", ".join(display_path(resume, config.base_dir) for resume in role.resumes),
+                Text(role.key),
+                Text(", ".join(role.aliases) or "—"),
+                Text(display_path(role.template, config.base_dir)),
+                Text(", ".join(display_path(resume, config.base_dir) for resume in role.resumes)),
             )
         console.print(roles)
         console.print()
@@ -156,13 +162,13 @@ def cmd_check(config_path: Path, console: Console | None = None) -> int:
                 notes.append(contact.status_detail)
             notes.extend(f"⚠ {warning}" for warning in contact.warnings)
             table.add_row(
-                str(contact.index),
+                Text(str(contact.index)),
                 Text(contact.status, style=STATUS_STYLES.get(contact.status, "")),
-                contact.display_name,
-                contact.email,
-                contact.role_key or contact.role_raw or "—",
-                attachments,
-                "\n".join(notes) or "—",
+                Text(contact.display_name),
+                Text(contact.email),
+                Text(contact.role_key or contact.role_raw or "—"),
+                Text(attachments),
+                Text("\n".join(notes) or "—"),
             )
         console.print(table)
         console.print()

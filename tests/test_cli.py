@@ -181,3 +181,25 @@ def test_preview_requires_index_or_email(project: Path, capsys) -> None:
     with pytest.raises(SystemExit) as excinfo:
         main(["--config", str(project / "config.toml"), "preview"])
     assert excinfo.value.code == 2
+
+
+def test_check_and_preview_handle_markup_like_contact_data(project: Path, capsys) -> None:
+    (project / "templates" / "mern.txt").write_text(
+        "Subject: Hi {{name}}\n\nBody {{name}} at {{company}}\n",
+        encoding="utf-8",
+    )
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "hr@acme.test,[/],[bold],MERN,Remote\n"
+        "bad@acme.test,Ok,Acme,Blockchain[/],Remote\n",
+        encoding="utf-8",
+    )
+    code = main(["--config", str(project / "config.toml"), "check"])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "[/]" in out
+    assert "Contacts (2)" in out
+
+    assert main(["--config", str(project / "config.toml"), "preview", "--index", "1"]) == 0
+    out = capsys.readouterr().out
+    assert "Subject: Hi [/]" in out

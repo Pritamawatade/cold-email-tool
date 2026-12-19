@@ -590,3 +590,21 @@ async def test_live_send_shortcut_on_empty_selection_notifies(project: Path, fak
         await pilot.pause()
         assert not isinstance(app.screen, ConfirmScreen)
         assert fake_smtp["instances"] == []
+
+
+async def test_markup_like_contact_data_does_not_crash_table(project: Path, fake_smtp: dict) -> None:
+    (project / "templates" / "mern.txt").write_text(
+        "Subject: Hi {{name}}\n\nBody {{name}} at {{company}}\n",
+        encoding="utf-8",
+    )
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "hr@acme.test,[/],[bold],MERN,Remote\n",
+        encoding="utf-8",
+    )
+    app = ColdMailApp(project / "config.toml")
+    async with app.run_test(size=(140, 40)) as pilot:
+        await pilot.pause()
+        assert app.query_one("#table", DataTable).row_count == 1
+        assert cell_text(app, 1, "name") == "[/]"
+        assert "Subject: Hi [/]" in preview_text(app)

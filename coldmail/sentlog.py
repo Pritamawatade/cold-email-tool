@@ -16,7 +16,7 @@ def _iter_entries(path: Path) -> Iterator[dict[str, Any]]:
     if not path.is_file():
         return
     try:
-        handle = path.open(encoding="utf-8")
+        handle = path.open(encoding="utf-8", errors="replace")
     except OSError:
         return
     try:
@@ -44,7 +44,7 @@ def sent_emails(path: Path) -> set[str]:
     return {
         str(entry.get("email", "")).strip().lower()
         for entry in _iter_entries(path)
-        if entry.get("status") == "sent" and entry.get("email")
+        if str(entry.get("status", "")).strip().lower() == "sent" and entry.get("email")
     }
 
 
