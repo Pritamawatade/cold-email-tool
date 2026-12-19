@@ -145,9 +145,6 @@ def load_contacts(path: Path) -> ContactFile:
         elif not is_valid_email(email):
             contact.status = "error"
             contact.status_detail = f"invalid email address: {email!r}"
-        elif not role_raw:
-            contact.status = "error"
-            contact.status_detail = "role is empty"
         else:
             contact.status = "ready"
         contacts.append(contact)

@@ -63,6 +63,22 @@ def test_example_config_is_valid_and_free_of_problems(tmp_path: Path, monkeypatc
     assert config.role_for(".NET Developer").key == "dotnet"
     assert config.role_for("Network Engineer").key == "network"
     assert config.role_for("Java Developer").key == "software"
+    assert config.role_for("").key == "software"
+    for title in (
+        "Frontend Developer",
+        "Frontend Dev",
+        "Backend Developer",
+        "Backend Dev",
+        "Full Stack Developer",
+        "Software Developer",
+        "Web Developer",
+        "MERN Stack Developer",
+        "Node Developer",
+        "React Developer",
+    ):
+        role = config.role_for(title)
+        assert role is not None, title
+        assert role.resumes == (tmp_path / "resumes" / "pritam_awatade_software_engineer.pdf",), title
     assert config.role_for("cobol") is None
     assert config.dry_run is True
     assert config.smtp_password is None

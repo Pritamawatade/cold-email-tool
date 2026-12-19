@@ -76,8 +76,9 @@ Python requirement: `>=3.11`.
   `row_number` from `reader.line_num`). Short rows are padded with empty strings.
 - `resume` cell: split on `;`, trimmed, empty pieces dropped, stored as
   `resume_override: tuple[str, ...]`. Multiple files are supported.
-- Structural errors set `contact.status = "error"` and `status_detail`:
-  empty email, invalid email (simple `^[^@\s]+@[^@\s]+\.[^@\s]+$`), empty role.
+- Structural errors set `contact.status = "error"` and `status_detail` for empty
+  email or invalid email (simple `^[^@\s]+@[^@\s]+\.[^@\s]+$`). A blank role is
+  left for queue building to resolve to the configured `software` role.
 - `Contact.selectable` is true only for `ready`, `previewed`, `failed`.
   `display_name` is `name` or fallback `email`.
 
@@ -127,8 +128,9 @@ Order of work:
    - Structural `error` from contacts parsing: keep error, deselect.
    - Duplicate email (case-insensitive) within the contacts file: mark
      `duplicate`, detail “duplicate of an earlier row”, deselect. First row wins.
-   - Role lookup: unknown role -> `error`, detail lists configured roles,
-     deselect.
+   - Role lookup: blank role or common generic developer title falls back to
+     `[roles.software]` when configured; otherwise an unknown role -> `error`,
+     detail lists configured roles, deselect.
    - Load template (cached); template error -> `error`, deselect.
    - **Pune interview placeholder:** if `re.search(r"\bpune\b", location,
      re.IGNORECASE)`, `pune_interview` is
@@ -136,7 +138,8 @@ Order of work:
      else `""`. It is merged into the render context after contact fields, so it
      overrides any contact column of the same name. This is injected in
      `service.build_queue()`.
-   - Context = `sender_context()`, then `contact.fields`, then `pune_interview`.
+   - Context = `sender_context()`, then `contact.fields`, then the display role
+     (`Software Developer` when blank) and `pune_interview`.
      (All contact columns are available as placeholders.)
    - Render template. Empty rendered subject -> `error`. Any unresolved
      placeholder -> `error` listing the missing keys, deselect.

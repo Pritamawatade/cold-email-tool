@@ -98,7 +98,13 @@ def build_queue(config: Config) -> Queue:
         if role is None:
             known = ", ".join(sorted(config.roles)) or "none"
             contact.status = "error"
-            contact.status_detail = f"unknown role '{contact.role_raw}' (configured roles: {known})"
+            if not contact.role_raw:
+                contact.status_detail = (
+                    f"no role provided and no [roles.software] default is configured "
+                    f"(configured roles: {known})"
+                )
+            else:
+                contact.status_detail = f"unknown role '{contact.role_raw}' (configured roles: {known})"
             contact.selected = False
             continue
         contact.role_key = role.key
@@ -116,7 +122,12 @@ def build_queue(config: Config) -> Queue:
             if re.search(r"\bpune\b", contact.location, re.IGNORECASE)
             else ""
         )
-        context = {**sender_ctx, **contact.fields, "pune_interview": pune_interview}
+        context = {
+            **sender_ctx,
+            **contact.fields,
+            "role": contact.role_raw or "Software Developer",
+            "pune_interview": pune_interview,
+        }
         subject, body, unresolved, empty = render_template(template, context)
         if not subject:
             contact.status = "error"

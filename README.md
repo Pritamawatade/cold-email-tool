@@ -10,7 +10,7 @@ It is free, runs entirely on your machine, uses only the Python standard library
 
 ## Features
 
-- **Contacts from CSV or TSV** — `email` and `role` are required; `name`, `company`, `location` and any extra columns are available in templates.
+- **Contacts from CSV or TSV** — `email` and the `role` header are required; `name`, `company`, `location` and any extra columns are available in templates. A blank role defaults to the software-engineering role when configured.
 - **One template per role** — plain-text emails with `{{placeholders}}` and `{{placeholder|fallback}}` defaults.
 - **Right resume per role** — the software engineer resume for MERN/AI/Python/Java roles, the tester resume for SAP/Worksoft Certify, the automation resume for Selenium/Playwright, plus SRE, .NET and network resumes. All mapped in the config, with an optional per-row `resume` override (single file or several separated by `;`).
 - **Preview everything first** — a two-pane TUI: contact queue on the left, fully rendered email (To, Subject, body, attachments) on the right.
@@ -115,7 +115,7 @@ dotnet@product.example,Vikram Shah,ProductSoft,.NET Developer,Pune
 | Column | Required | Purpose |
 | --- | --- | --- |
 | `email` | ✅ | Recipient address. Must look like an email address. Duplicates (case-insensitive) after the first row are marked `duplicate` and skipped. |
-| `role` | ✅ | Selects the template and resume. Matched case-insensitively against `[roles.<key>]` and its `aliases`. Also available as `{{role}}` (rendered as written in the CSV). |
+| `role` | ✅ header; row may be blank | Selects the template and resume. Matched case-insensitively against `[roles.<key>]` and its `aliases`. A blank role uses `[roles.software]` when configured. Common generic titles such as frontend/backend developer, web developer, MERN stack developer, Node developer, and React developer fall back to the software role unless explicitly mapped. Also available as `{{role}}`. |
 | `name` | recommended | Used for `{{name}}`, the `To:` display name, and the dry-run file name. |
 | `company` | recommended | Used for `{{company}}`. |
 | `location` | recommended | Used for `{{location}}`. |
@@ -126,7 +126,7 @@ Details:
 
 - Header names are normalised: lower-cased, spaces/hyphens → underscores (`Job Link` → `job_link`). A duplicate header column is ignored with a warning.
 - Fully blank rows are skipped; cells are trimmed. Extra columns in the header are fine even if no template uses them.
-- Rows with a missing/invalid email or empty role are shown as `error` rows in the TUI, but never block the other rows.
+- Rows with a missing/invalid email are shown as `error` rows in the TUI, but never block the other rows. A blank role uses the configured `software` role; if no `[roles.software]` exists, that row is an error.
 - For safety, a per-row `resume` override must resolve **inside the project folder** (the folder containing `config.toml`); absolute paths or `../` paths outside it are rejected as row errors.
 - Attachments are limited to 25 MB total per email (checked before anything is sent or written to the outbox).
 - Files are read as UTF-8 (a BOM is fine). Quoted fields with commas and Unicode names work.
@@ -315,7 +315,7 @@ Inside dialogs: `y` confirms, `Esc` / `n` / `q` cancel (in the live-send dialog 
 | `failed` | A live attempt failed for this recipient (reason shown in preview and log). Retry by sending again. | ✅ |
 | `sent` | Already emailed successfully according to the sent log (skipped to avoid duplicates). | ❌ |
 | `duplicate` | Same email address appeared earlier in the contacts file. | ❌ |
-| `error` | Cannot be rendered/sent: invalid email, empty role, unknown role, missing resume, broken template, unresolved placeholder, missing sender field. Reason is in preview / `check`. | ❌ |
+| `error` | Cannot be rendered/sent: invalid email, missing default for a blank role, unknown role, missing resume, broken template, unresolved placeholder, missing sender field. Reason is in preview / `check`. | ❌ |
 
 ### What happens during a live batch
 

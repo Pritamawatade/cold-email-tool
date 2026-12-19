@@ -48,8 +48,8 @@ dry_run = true                     # true = live sending is locked (safety). Set
 template = "templates/mern.txt"
 resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
 aliases = [
-  "full stack", "mern stack", "react", "react developer",
-  "node", "node.js", "nodejs", "full stack developer", "full-stack developer",
+  "full stack", "mern stack", "mern stack developer", "react", "react developer",
+  "node", "node.js", "nodejs", "node developer", "full stack developer", "full-stack developer",
 ]
 
 [roles.ai]
@@ -74,6 +74,9 @@ template = "templates/software.txt"
 resumes = ["resumes/pritam_awatade_software_engineer.pdf"]
 aliases = [
   "software engineer", "software developer", "developer", "sde",
+  "frontend developer", "front-end developer", "front end developer",
+  "frontend dev", "front-end dev", "front end dev",
+  "web developer", "web dev",
   "java", "java developer", "application developer", "programmer",
 ]
 

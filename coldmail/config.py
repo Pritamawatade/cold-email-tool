@@ -15,6 +15,34 @@ DEFAULT_PORTS = {"ssl": 465, "starttls": 587, "none": 25}
 
 # Security: maximum allowed attachment size (25 MB, typical SMTP limit)
 MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024
+SOFTWARE_ROLE_FALLBACK_ALIASES = frozenset(
+    {
+        "frontend developer",
+        "front-end developer",
+        "front end developer",
+        "frontend dev",
+        "front-end dev",
+        "front end dev",
+        "backend developer",
+        "back-end developer",
+        "back end developer",
+        "backend dev",
+        "back-end dev",
+        "back end dev",
+        "full stack developer",
+        "full-stack developer",
+        "software developer",
+        "software dev",
+        "web developer",
+        "web dev",
+        "mern stack developer",
+        "mern developer",
+        "node developer",
+        "node.js developer",
+        "nodejs developer",
+        "react developer",
+    }
+)
 
 
 class ConfigError(Exception):
@@ -71,9 +99,12 @@ class Config:
     problems: list[str] = field(default_factory=list)
 
     def role_for(self, value: str) -> RoleConfig | None:
+        normalized = value.strip().lower()
         for role in self.roles.values():
-            if role.matches(value):
+            if role.matches(normalized):
                 return role
+        if not normalized or normalized in SOFTWARE_ROLE_FALLBACK_ALIASES:
+            return self.roles.get("software")
         return None
 
     def sender_context(self) -> dict[str, str]:

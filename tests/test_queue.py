@@ -45,7 +45,8 @@ def test_unknown_role_and_case_insensitive_alias(project: Path) -> None:
         "email,name,company,role,location\n"
         "a@x.test,A,Acme,Full Stack,Remote\n"
         "b@x.test,B,Beta,Blockchain,Remote\n"
-        "c@x.test,C,Gamma,  ai  ,Remote\n",
+        "c@x.test,C,Gamma,  ai  ,Remote\n"
+        "d@x.test,D,Delta,,Remote\n",
         encoding="utf-8",
     )
     queue = build_queue(load_config(project / "config.toml"))
@@ -60,6 +61,39 @@ def test_unknown_role_and_case_insensitive_alias(project: Path) -> None:
     assert "ai, mern" in bad.status_detail
     assert bad.selected is False
     assert bad.rendered is None
+    no_default = contacts["d@x.test"]
+    assert no_default.status == "error"
+    assert "no role provided and no [roles.software] default" in no_default.status_detail
+    assert no_default.selected is False
+
+
+def test_missing_role_and_generic_developer_titles_use_software_resume(project: Path) -> None:
+    (project / "resumes" / "software_engineer.pdf").write_bytes(b"%PDF-1.4 software resume")
+    (project / "config.toml").write_text(
+        (project / "config.toml").read_text(encoding="utf-8")
+        + '\n[roles.software]\ntemplate = "templates/mern.txt"\n'
+        'resumes = ["resumes/software_engineer.pdf"]\n',
+        encoding="utf-8",
+    )
+    (project / "contacts.csv").write_text(
+        "email,name,company,role,location\n"
+        "blank@x.test,A,Acme,,Remote\n"
+        "frontend@x.test,B,Beta,Frontend Developer,Remote\n"
+        "mern@x.test,C,Gamma,MERN Stack Developer,Remote\n"
+        "node@x.test,D,Delta,Node Developer,Remote\n"
+        "react@x.test,E,Epsilon,React Developer,Remote\n",
+        encoding="utf-8",
+    )
+
+    queue = build_queue(load_config(project / "config.toml"))
+
+    assert queue.problems == []
+    for contact in queue.contacts:
+        assert contact.status == "ready"
+        assert contact.role_key == "software"
+        assert contact.rendered is not None
+        assert contact.rendered.attachments == (project / "resumes" / "software_engineer.pdf",)
+    assert "Application for Software Developer at Acme" in queue.contacts[0].rendered.subject
 
 
 def test_duplicate_rows_are_skipped_case_insensitively(project: Path) -> None:

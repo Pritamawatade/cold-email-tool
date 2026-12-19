@@ -103,7 +103,7 @@ def test_row_level_errors(tmp_path: Path) -> None:
     statuses = [(c.status, c.status_detail) for c in result.contacts]
     assert statuses[0] == ("error", "email is empty")
     assert statuses[1][0] == "error" and "invalid email" in statuses[1][1]
-    assert statuses[2] == ("error", "role is empty")
+    assert statuses[2] == ("ready", "")
     assert statuses[3][0] == "ready"
 
 
