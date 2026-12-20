@@ -3,7 +3,8 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from coldmail.cli import main
+from coldmail.cli import _create_add_contact_prompt, infer_contact_details, main
+from coldmail.config import load_config
 from coldmail.contacts import load_contacts
 from coldmail.sentlog import append_entry
 from tests.conftest import ROOT
@@ -184,46 +185,77 @@ def test_preview_requires_index_or_email(project: Path, capsys) -> None:
     assert excinfo.value.code == 2
 
 
+def test_infer_contact_details_from_email() -> None:
+    assert infer_contact_details("sam.lee+jobs@acme.co.uk") == ("Sam Lee", "Acme")
+    assert infer_contact_details("jane_doe@gmail.com") == ("Jane Doe", "")
+
+
+async def test_add_role_prompt_selects_with_arrows_and_prefills_editable_fields(project: Path) -> None:
+    from textual.widgets import Input, OptionList
+
+    roles = load_config(project / "config.toml").roles
+    expected_role = sorted(roles)[1]
+    app = _create_add_contact_prompt(roles, "Suggested Name", "Suggested Co")
+    async with app.run_test(size=(100, 30)) as pilot:
+        options = app.query_one("#role-list", OptionList)
+        assert options.highlighted == 0
+        await pilot.press("down", "enter")
+        await pilot.pause()
+        assert app.selected_role == expected_role
+
+        name = app.query_one("#contact-name", Input)
+        company = app.query_one("#contact-company", Input)
+        assert name.value == "Suggested Name"
+        assert company.value == "Suggested Co"
+        await pilot.press("end", *["backspace"] * len(name.value), *"CorrectedName")
+        assert name.value == "CorrectedName"
+        await pilot.press("tab", "end", *["backspace"] * len(company.value), *"CorrectedCo")
+        assert company.value == "CorrectedCo"
+
+
 def test_add_interactively_validates_and_saves_contact(project: Path, capsys, monkeypatch) -> None:
     answers = iter(
         [
             "not-an-email",
             "new@example.com",
-            "unknown role",
-            "MERN",
-            "Sam Lee",
-            "Example, Inc.",
             "Pune",
             "React; TypeScript; Next.js; extra",
             "React; TypeScript",
-            "https://example.com/job",
-            "LinkedIn",
-            "",
-            "",
             "y",
         ]
     )
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
+    suggestions: list[tuple[str, str]] = []
 
+    def select_role_and_edit_contact(roles, name, company):
+        suggestions.append((name, company))
+        assert "mern" in roles
+        return "mern", "Sam Lee", "Example, Inc."
+
+    monkeypatch.setattr("coldmail.cli.prompt_add_role_and_contact", select_role_and_edit_contact)
     code = main(["add", "--config", str(project / "config.toml")])
     output = capsys.readouterr().out
 
     assert code == 0
     assert "Enter a valid email address." in output
-    assert "That role is not configured." in output
     assert "no more than three skills" in output
+    assert "Job link" not in output
+    assert "Source" not in output
+    assert "Resume override" not in output
+    assert suggestions == [("New", "Example")]
     contacts = load_contacts(project / "contacts.csv")
     assert contacts.problems == []
     assert len(contacts.contacts) == 3
     added = contacts.contacts[-1]
     assert added.email == "new@example.com"
-    assert added.role_raw == "MERN"
+    assert added.role_raw == "mern"
     assert added.name == "Sam Lee"
     assert added.company == "Example, Inc."
     assert added.location == "Pune"
     assert added.fields["skills"] == "React; TypeScript"
-    assert added.fields["job_link"] == "https://example.com/job"
-    assert added.fields["source"] == "LinkedIn"
+    assert added.fields["job_link"] == ""
+    assert added.fields["source"] == ""
+    assert added.fields["resume"] == ""
 
 
 def test_check_and_preview_handle_markup_like_contact_data(project: Path, capsys) -> None:
