@@ -3,7 +3,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from coldmail.cli import _create_add_contact_prompt, infer_contact_details, main
+from coldmail.cli import infer_contact_details, main, prompt_add_role_and_contact
 from coldmail.config import load_config
 from coldmail.contacts import load_contacts
 from coldmail.sentlog import append_entry
@@ -190,30 +190,45 @@ def test_infer_contact_details_from_email() -> None:
     assert infer_contact_details("jane_doe@gmail.com") == ("Jane Doe", "")
 
 
-async def test_add_role_prompt_selects_with_arrows_and_prefills_editable_fields(project: Path) -> None:
-    from textual.widgets import Input, OptionList
+def test_add_role_and_contact_prompts_pass_choices_and_editable_defaults(
+    project: Path, monkeypatch
+) -> None:
+    import questionary
 
     roles = load_config(project / "config.toml").roles
-    expected_role = sorted(roles)[1]
-    app = _create_add_contact_prompt(roles, "Suggested Name", "Suggested Co")
-    async with app.run_test(size=(100, 30)) as pilot:
-        options = app.query_one("#role-list", OptionList)
-        assert options.highlighted == 0
-        await pilot.press("down", "enter")
-        await pilot.pause()
-        assert app.selected_role == expected_role
+    captured_choices: list[str] = []
+    captured_defaults: list[tuple[str, str]] = []
 
-        name = app.query_one("#contact-name", Input)
-        company = app.query_one("#contact-company", Input)
-        assert name.value == "Suggested Name"
-        assert company.value == "Suggested Co"
-        await pilot.press("end", *["backspace"] * len(name.value), *"CorrectedName")
-        assert name.value == "CorrectedName"
-        await pilot.press("tab", "end", *["backspace"] * len(company.value), *"CorrectedCo")
-        assert company.value == "CorrectedCo"
+    class FakeQuestion:
+        def __init__(self, answer: str) -> None:
+            self.answer = answer
+
+        def ask(self) -> str:
+            return self.answer
+
+    def fake_select(message, *, choices, instruction):
+        assert message == "Role"
+        assert instruction == "(Use arrow keys)"
+        captured_choices.extend(choice.value for choice in choices)
+        return FakeQuestion("mern")
+
+    def fake_text(message, *, default):
+        captured_defaults.append((message, default))
+        return FakeQuestion({"Name": "Edited Name", "Company": "Edited Company"}[message])
+
+    monkeypatch.setattr(questionary, "select", fake_select)
+    monkeypatch.setattr(questionary, "text", fake_text)
+
+    result = prompt_add_role_and_contact(roles, "Suggested Name", "Suggested Co")
+
+    assert result == ("mern", "Edited Name", "Edited Company")
+    assert captured_choices == ["ai", "mern"]
+    assert captured_defaults == [("Name", "Suggested Name"), ("Company", "Suggested Co")]
 
 
 def test_add_interactively_validates_and_saves_contact(project: Path, capsys, monkeypatch) -> None:
+    import questionary
+
     answers = iter(
         [
             "not-an-email",
@@ -221,11 +236,19 @@ def test_add_interactively_validates_and_saves_contact(project: Path, capsys, mo
             "Pune",
             "React; TypeScript; Next.js; extra",
             "React; TypeScript",
-            "y",
         ]
     )
-    monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
     suggestions: list[tuple[str, str]] = []
+
+    class FakeQuestion:
+        def __init__(self, answer) -> None:
+            self.answer = answer
+
+        def ask(self):
+            return self.answer
+
+    monkeypatch.setattr(questionary, "text", lambda _message: FakeQuestion(next(answers)))
+    monkeypatch.setattr(questionary, "confirm", lambda _message, default: FakeQuestion(True))
 
     def select_role_and_edit_contact(roles, name, company):
         suggestions.append((name, company))

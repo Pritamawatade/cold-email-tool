@@ -6,7 +6,6 @@ import argparse
 import re
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from rich.console import Console
 from rich.table import Table
@@ -17,9 +16,6 @@ from .contacts import append_contact, is_valid_email
 from .mailer import display_path
 from .sentlog import sent_emails
 from .service import build_queue
-
-if TYPE_CHECKING:
-    from textual.app import App
 
 PUBLIC_EMAIL_PROVIDERS = frozenset(
     {
@@ -116,108 +112,35 @@ def infer_contact_details(email: str) -> tuple[str, str]:
     return name, company
 
 
-def _create_add_contact_prompt(
-    roles: dict[str, RoleConfig], suggested_name: str, suggested_company: str
-) -> App[tuple[str, str, str] | None]:
-    from textual.app import App, ComposeResult
-    from textual.containers import Vertical
-    from textual.widgets import Button, Input, OptionList, Static
-
-    role_options = sorted(roles.values(), key=lambda role: role.key)
-    labels = [
-        Text(f"{role.key}  ({', '.join(role.aliases)})" if role.aliases else role.key)
-        for role in role_options
-    ]
-
-    class AddContactPrompt(App[tuple[str, str, str] | None]):
-        CSS = """
-        Screen {
-            align: center middle;
-        }
-        #prompt-panel {
-            width: 76;
-            height: auto;
-            padding: 1 2;
-            border: round $accent;
-        }
-        #role-list {
-            height: 12;
-            margin-top: 1;
-        }
-        #contact-details {
-            display: none;
-            height: auto;
-        }
-        #contact-details Input {
-            margin-top: 1;
-        }
-        #continue {
-            margin-top: 1;
-            width: 100%;
-        }
-        """
-
-        def __init__(self) -> None:
-            super().__init__()
-            self.selected_role: str | None = None
-
-        def compose(self) -> ComposeResult:
-            with Vertical(id="prompt-panel"):
-                with Vertical(id="role-picker"):
-                    yield Static("Select a role with ↑/↓, then press Enter.")
-                    yield OptionList(*labels, id="role-list")
-                with Vertical(id="contact-details"):
-                    yield Static("Review the email-derived name and company; edit either if needed.")
-                    yield Input(value=suggested_name, placeholder="Contact name", id="contact-name")
-                    yield Input(value=suggested_company, placeholder="Company", id="contact-company")
-                    yield Button("Continue", variant="primary", id="continue")
-
-        def on_mount(self) -> None:
-            self.query_one("#role-list", OptionList).focus()
-
-        def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
-            if event.option_list.id != "role-list":
-                return
-            self.selected_role = role_options[event.option_index].key
-            self.query_one("#role-picker").styles.display = "none"
-            self.query_one("#contact-details").styles.display = "block"
-            self.query_one("#contact-name", Input).focus()
-
-        def on_input_submitted(self, event: Input.Submitted) -> None:
-            event.stop()
-            if event.input.id == "contact-name":
-                self.query_one("#contact-company", Input).focus()
-            else:
-                self.finish()
-
-        def on_button_pressed(self, event: Button.Pressed) -> None:
-            if event.button.id == "continue":
-                self.finish()
-
-        def finish(self) -> None:
-            if self.selected_role is None:
-                return
-            self.exit(
-                (
-                    self.selected_role,
-                    self.query_one("#contact-name", Input).value.strip(),
-                    self.query_one("#contact-company", Input).value.strip(),
-                )
-            )
-
-        def action_cancel(self) -> None:
-            self.exit(None)
-
-        BINDINGS = [("escape", "cancel", "Cancel")]
-
-    return AddContactPrompt()
-
-
 def prompt_add_role_and_contact(
     roles: dict[str, RoleConfig], suggested_name: str, suggested_company: str
 ) -> tuple[str, str, str] | None:
-    """Interactively select a role and edit email-derived contact details."""
-    return _create_add_contact_prompt(roles, suggested_name, suggested_company).run()
+    """Use inline prompts to select a role and edit email-derived contact details."""
+    import questionary
+
+    role_options = sorted(roles.values(), key=lambda role: role.key)
+    choices = [
+        questionary.Choice(
+            f"{role.key}  ({', '.join(role.aliases)})" if role.aliases else role.key,
+            value=role.key,
+        )
+        for role in role_options
+    ]
+    role = questionary.select(
+        "Role",
+        choices=choices,
+        instruction="(Use arrow keys)",
+    ).ask()
+    if role is None:
+        return None
+
+    name = questionary.text("Name", default=suggested_name).ask()
+    if name is None:
+        return None
+    company = questionary.text("Company", default=suggested_company).ask()
+    if company is None:
+        return None
+    return role, name.strip(), company.strip()
 
 
 def cmd_add(
@@ -227,7 +150,6 @@ def cmd_add(
     input_fn: Callable[[str], str] | None = None,
 ) -> int:
     console = console or Console()
-    input_fn = input_fn or input
     try:
         config = load_config(config_path)
     except ConfigError as exc:
@@ -235,7 +157,14 @@ def cmd_add(
         return 2
 
     def ask(label: str) -> str:
-        return input_fn(f"{label}: ").strip()
+        if input_fn is not None:
+            return input_fn(f"{label}: ").strip()
+        import questionary
+
+        answer = questionary.text(label).ask()
+        if answer is None:
+            raise KeyboardInterrupt
+        return answer.strip()
 
     try:
         while True:
@@ -285,7 +214,15 @@ def cmd_add(
             ("Skills", "; ".join(skills) or f"role defaults: {', '.join(role.default_skills)}"),
         ):
             console.print(Text(f"  {label}: {value or '—'}"))
-        if ask("Save contact? [Y/n]").lower() not in ("", "y", "yes"):
+        if input_fn is not None:
+            save_contact = ask("Save contact? [Y/n]").lower() in ("", "y", "yes")
+        else:
+            import questionary
+
+            save_contact = questionary.confirm("Save contact?", default=True).ask()
+            if save_contact is None:
+                raise KeyboardInterrupt
+        if not save_contact:
             console.print("Cancelled; contacts file unchanged.")
             return 0
     except (EOFError, KeyboardInterrupt):
