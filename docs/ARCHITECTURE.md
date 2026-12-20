@@ -307,10 +307,12 @@ Commands:
 - `coldmail preview (-c PATH) (--index N | --email ADDRESS)`: prints header,
   status, warnings, From/To/Subject/Attachments/Template, then body. Exit codes:
   `2` config error, `1` not found or row cannot render, `0` success.
-- `coldmail add [-c PATH]`: prompts for contact fields and confirmation, validates
-  email/role/skills/resume and duplicate addresses, then atomically writes the
-  row to the contacts file. Missing standard columns are added while preserving
-  existing rows and custom columns.
+- `coldmail add [-c PATH]`: prompts for an email, then uses a keyboard-selectable
+  role list and editable name/company fields prefilled from the email address.
+  It asks for location and skills, confirms the row, validates email/role/skills
+  and duplicate addresses, then atomically writes the row to the contacts file.
+  Missing standard columns are added while preserving existing rows and custom
+  columns.
 - `-c/--config` works before or after the subcommand (the subcommand option uses
   `argparse.SUPPRESS` as default so it doesn't clobber the top-level value).
 - `--index` and `--email` are mutually exclusive and required for `preview`.
