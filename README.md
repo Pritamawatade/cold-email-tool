@@ -182,6 +182,7 @@ Best regards,
 Rules:
 
 - The **first non-empty line must be `Subject: ...`** (case-insensitive). Everything after it is the plain-text body. Plain text is intentional: it's what cold outreach should be.
+- **Job titles** — `{{role}}` expands shorthand in the subject and body. For example, `dotnet` becomes “.NET Developer”, `software` becomes “Software Developer” and `react` becomes “React Developer”. A specific title such as “Software Engineer” keeps its wording.
 - **Placeholders:** `{{name}}`, `{{company}}`, `{{role}}`, `{{location}}`, `{{skills}}`, any contact column, and sender fields:
   - `{{sender_name}}` and `{{sender_email}}` from `[sender]`.
   - Every other key in `[sender]` becomes `{{sender_<key>}}` (e.g. `phone` → `{{sender_phone}}`, `github` → `{{sender_github}}`).

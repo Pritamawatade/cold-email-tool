@@ -24,7 +24,7 @@ def test_build_queue_renders_each_contact(project: Path) -> None:
     assert priya.selected is True
     assert priya.role_key == "mern"
     rendered = priya.rendered
-    assert rendered.subject == "Application for MERN at Acme Corp"
+    assert rendered.subject == "Application for MERN Developer at Acme Corp"
     assert "Hi Priya Sharma," in rendered.body
     assert "I am Test Sender and I want to work at Acme Corp in Remote." in rendered.body
     assert rendered.body.endswith("Test Sender\nme@test.test\n")
@@ -38,6 +38,36 @@ def test_build_queue_renders_each_contact(project: Path) -> None:
     assert rahul.rendered.attachments == (project / "resumes" / "ai.pdf",)
     assert queue.counts()["ready"] == 2
     assert [c.index for c in queue.selected_items()] == [1, 2]
+
+
+@pytest.mark.parametrize(
+    ("raw_role", "title"),
+    [
+        ("dotnet", ".NET Developer"),
+        (".NET", ".NET Developer"),
+        ("software", "Software Developer"),
+        ("Software Engineer", "Software Engineer"),
+        ("python", "Python Developer"),
+        ("react", "React Developer"),
+        ("MERN developer", "MERN developer"),
+        ("AI", "AI Engineer"),
+    ],
+)
+def test_role_title_in_shared_template(project: Path, raw_role: str, title: str) -> None:
+    root = Path(__file__).resolve().parents[1]
+    (project / "templates" / "mern.txt").write_text((root / "templates" / "mern.txt").read_text())
+    (project / "config.toml").write_text((root / "config.example.toml").read_text())
+    for name in ("software_engineer", "dotNet_developer"):
+        (project / "resumes" / f"pritam_awatade_{name}.pdf").write_bytes(b"%PDF-1.4")
+    (project / "contacts.csv").write_text(
+        f"email,name,company,role,location\nhr@acme.test,Aditya,Acme,{raw_role},Pune\n"
+    )
+
+    contact = build_queue(load_config(project / "config.toml")).contacts[0]
+    assert contact.role_raw == raw_role
+    assert contact.rendered is not None
+    assert f"as {title} at Acme" in contact.rendered.subject
+    assert f"the {title} opening at Acme" in contact.rendered.body
 
 
 def test_unknown_role_and_case_insensitive_alias(project: Path) -> None:
@@ -255,7 +285,7 @@ def test_template_fallback_allows_missing_column_without_problem(project: Path) 
     assert queue.problems == []
     priya = by_email(queue)["hr@acme.test"]
     assert priya.status == "ready"
-    assert priya.rendered.subject == "Apply MERN"
+    assert priya.rendered.subject == "Apply MERN Developer"
     assert "see my portfolio" in priya.rendered.body
     assert priya.warnings == ()
 
@@ -269,7 +299,7 @@ def test_empty_cell_with_fallback_is_silent(project: Path) -> None:
     queue = build_queue(load_config(project / "config.toml"))
     priya = queue.contacts[0]
     assert priya.status == "ready"
-    assert priya.rendered.subject == "Application for MERN at your company"
+    assert priya.rendered.subject == "Application for MERN Developer at your company"
     assert "I want to work at your company in Remote" in priya.rendered.body
     assert priya.warnings == ()
 

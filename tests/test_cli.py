@@ -102,7 +102,7 @@ def test_preview_by_index_and_email(project: Path, capsys) -> None:
     assert "#1  Priya Sharma <hr@acme.test>" in out
     assert "From:    Test Sender <me@test.test>" in out
     assert "To:      Priya Sharma <hr@acme.test>" in out
-    assert "Subject: Application for MERN at Acme Corp" in out
+    assert "Subject: Application for MERN Developer at Acme Corp" in out
     assert "mern.pdf (resumes/mern.pdf)" in out
     assert "I am Test Sender and I want to work at Acme Corp in Remote." in out
 

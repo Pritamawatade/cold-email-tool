@@ -73,7 +73,7 @@ async def test_loads_table_and_previews_highlighted_row(project: Path, fake_smtp
         assert "Priya Sharma  <hr@acme.test>" in text
         assert "Role:    mern" in text
         assert "mern.pdf" in text
-        assert "Subject: Application for MERN at Acme Corp" in text
+        assert "Subject: Application for MERN Developer at Acme Corp" in text
         assert "Hi Priya Sharma," in text
         assert "I am Test Sender and I want to work at Acme Corp in Remote." in text
 
@@ -151,7 +151,7 @@ async def test_dry_run_through_confirm_modal_writes_previews(project: Path, fake
         files = sorted((project / "outbox").glob("*.eml"))
         assert [f.name for f in files] == ["001_priya-sharma.eml", "002_rahul-verma.eml"]
         parsed = message_from_bytes(files[0].read_bytes(), policy=default_policy)
-        assert parsed["Subject"] == "Application for MERN at Acme Corp"
+        assert parsed["Subject"] == "Application for MERN Developer at Acme Corp"
         assert [p.get_content_type() for p in parsed.iter_parts()] == ["text/plain", "application/pdf"]
 
         # Nothing was sent and the log is untouched

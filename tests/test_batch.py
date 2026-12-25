@@ -42,7 +42,7 @@ def test_dry_run_writes_eml_files_and_never_touches_smtp_or_log(project: Path, f
     assert [f.name for f in files] == ["001_priya-sharma.eml", "002_rahul-verma.eml"]
     first = message_from_bytes(files[0].read_bytes(), policy=default_policy)
     assert first["To"] == "Priya Sharma <hr@acme.test>"
-    assert first["Subject"] == "Application for MERN at Acme Corp"
+    assert first["Subject"] == "Application for MERN Developer at Acme Corp"
     parts = list(first.iter_parts())
     assert "I am Test Sender and I want to work at Acme Corp in Remote." in parts[0].get_content()
     assert parts[1].get_filename() == "mern.pdf"
@@ -73,7 +73,7 @@ def test_live_send_success_logs_each_email(project: Path, fake_smtp: dict) -> No
     sender = fake_smtp["instances"][0]
     assert sender.login_args == ("me@test.test", "app-password")
     assert [m["to"] for m in sender.sent] == ["hr@acme.test", "careers@nova.test"]
-    assert [m["subject"] for m in sender.sent] == ["Application for MERN at Acme Corp", "AI role at Nova Labs"]
+    assert [m["subject"] for m in sender.sent] == ["Application for MERN Developer at Acme Corp", "AI role at Nova Labs"]
     assert sender.quit_called is True
 
     entries = load_entries(project / "sent_log.jsonl")
@@ -83,7 +83,7 @@ def test_live_send_success_logs_each_email(project: Path, fake_smtp: dict) -> No
     ]
     assert entries[0]["message_id"].startswith("<") and entries[0]["message_id"].endswith("@test.test>")
     assert entries[0]["attachments"] == ["mern.pdf"]
-    assert entries[0]["subject"] == "Application for MERN at Acme Corp"
+    assert entries[0]["subject"] == "Application for MERN Developer at Acme Corp"
 
     # A fresh queue now treats both as already sent
     redo = build_queue(load_config(project / "config.toml"))

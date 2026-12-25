@@ -160,7 +160,7 @@ Order of work:
      injected in `service.build_queue()`.
    - Context = `contact.fields`, then `sender_context()` (so an untrusted contact
      column cannot spoof `sender_*` identity), then the display role
-     (`Software Developer` when blank), normalized skills, and
+     (shorthand expanded with `ROLE_TITLES`, `Software Developer` when blank), normalized skills, and
      `pune_interview`. A row's semicolon-separated skills override role defaults.
      (All contact columns are available as placeholders.)
    - Render template. Empty rendered subject -> `error`. Any unresolved
