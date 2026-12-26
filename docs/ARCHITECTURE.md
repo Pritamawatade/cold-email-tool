@@ -320,23 +320,38 @@ Commands:
 
 ## TUI (`tui.py`, `app.tcss`)
 
-- `ColdMailApp` has bindings: `s` send live, `d` dry run, `x` toggle select,
-  `a` select all, `n` select none, `r` reload, `q` quit. Buttons: Dry run, Send
-  live, Reload, Quit.
-- Layout: top bar (sender, contacts path, LIVE LOCKED / LIVE ENABLED), problem
-  bar (first problem + count hint, hidden when none), left DataTable of contacts
-  (Sel, #, Status, Name, Email, Role), right preview pane, status bar, footer.
+- Theme: `COLDMAIL_THEME` (registered in `ColdMailApp.__init__`, active as
+  `theme = "coldmail-neon"`) is a deep-space palette: obsidian background,
+  cyan primary, violet accent, mint/amber/rose semantic states. `app.tcss`
+  styles the bordered topbar, bordered queue/preview panels, table cursor/rows,
+  action dock, status bar and keycap command bar; modal screens style
+  themselves in their `DEFAULT_CSS`.
+- `ColdMailApp` bindings: `s` send live, `d` dry run, `space` and `x` toggle
+  select, `a` select all, `n` select none, `j`/`k` cursor down/up, `r` reload,
+  `question_mark` (`?`) help guide, `q` quit. `DataTable.RowSelected` (Enter)
+  also toggles selection. Buttons: Dry run, Send live, Reload, Quit (mouse
+  only; `ActionButton.can_focus = False`).
+- Layout: topbar (brand, sender, contacts path, LIVE LOCKED / LIVE ENABLED),
+  problem bar (first problem + count hint, hidden when none), main row with
+  left queue panel (`#queue-head`, DataTable SEL/#/STATUS/NAME/EMAIL/ROLE,
+  action dock) and right preview panel (`#preview-head`, scrollable `#preview`),
+  status bar, keycap command bar. Table uses `cell_padding=0` with explicit
+  widths so all six columns fit at 120 columns; preview/table widths are 62/38.
+- `_build_commandbar()` renders the always-visible shortcut keycaps.
+  `HelpScreen` is a modal keyboard cheat sheet (opens with `?`, closes with
+  `Esc`/`q`/`?` or its Got it button) and returns focus to the table.
 - `_reload_state()` reloads config + queue on mount and on `r`; keeps
   highlighted row by contact index where possible.
 - Selecting rows: selection is stored on `Contact.selected`; `_sel_cell()` shows
-  `✓`/`·` only for selectable rows.
+  styled `✓`/`·` only for selectable rows. `_status_cell()` and preview status
+  use `STATUS_STYLES` (Rich `Text`, never markup).
 - Dry run (`d` or button): if selection empty -> notification; otherwise pushes
   `ConfirmScreen(config, items, dry_run=True)`; confirming starts batch.
 - Live send (`s` or button): first checks `config.live_problems(include_lock=True)`;
   if any, shows `InfoScreen` explaining blockers (including dry-run lock). Empty
   selection notifies. Otherwise shows confirmation modal and starts on confirm.
-- `ConfirmScreen`: lists recipients, shows dry-run/live mode; Enter confirms,
-  Esc cancels; destructive styling for live.
+- `ConfirmScreen`: lists recipients, shows dry-run/live mode with amber/green
+  vs rose accents; Enter confirms, Esc cancels; destructive styling for live.
 - `_start_batch()` sets `_batch_running`, creates a `threading.Event` cancel
   token, pushes `SendingScreen(total, dry_run)`, and starts a Textual thread
   worker (`@work(thread=True, exclusive=True, group="batch", exit_on_error=False)`).
@@ -355,7 +370,9 @@ Commands:
   cancellation, fatal errors, failed-row retryability; modal finishes; current
   preview refreshes; toast notification. Rows not attempted remain selected.
 - `cancel_batch()` sets the event (used by SendingScreen cancel button/key).
-- `SendingScreen` ignores normal app bindings while active and offers Cancel.
+- `SendingScreen` ignores normal app bindings while active and offers Cancel;
+  modal screens explicitly ignore app shortcuts (including `?`, `j`, `k`,
+  `space`) so shortcuts never fire behind a dialog.
 - The UI must remain responsive; never do blocking SMTP/template work on the
   event loop.
 

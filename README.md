@@ -294,30 +294,33 @@ uv run coldmail                  # uses ./config.toml
 uv run coldmail -c other.toml    # or: uv run coldmail check -c other.toml
 ```
 
-Layout:
+Layout — a dark, keyboard-first mission console:
 
-- **Top bar** — sender, contacts file, and the live-send state (`LIVE LOCKED` / `LIVE ENABLED`).
-- **Problem bar** (when needed, yellow) — first problem and how many more there are; details are in `coldmail check` or in the right pane when there are no rows.
-- **Left pane** — the contact queue: `Sel` (✓ selected / · not selected), `#` (contact number), `Status`, `Name`, `Email`, `Role`. Use ↑/↓ to move; the highlighted row is previewed on the right.
-- **Right pane** — the selected contact's status, warnings, recipient, role, template, attachments, and the rendered Subject + body exactly as it will be sent. For error rows it shows the reason and the raw row.
-- **Action bar** — `Dry run (n)`, `Send live (n)`, `Reload`, `Quit` (mouse-clickable; they never steal keyboard focus from the table).
-- **Status bar** — selection and status counts.
-- **Footer** — key bindings.
+- **Top bar** — coldmail wordmark, sender, contacts file, and the live-send state (`LIVE LOCKED` amber / `LIVE ENABLED` rose) with the current `dry_run` value.
+- **Problem bar** (when needed, amber) — first problem and how many more there are; details are in `coldmail check` or in the right pane when there are no rows.
+- **Queue panel** — the contact queue with an at-a-glance summary and columns `SEL` (✓ selected / · not selected), `#` (contact number), `STATUS`, `NAME`, `EMAIL`, `ROLE`. Use ↑/↓ or `j`/`k` to move; the highlighted row is previewed on the right. The table tightens cell spacing on narrower terminals so all columns fit at about 120 columns; below that it scrolls horizontally.
+- **Action dock** — `Dry run (n)`, `Send live (n)`, `Reload`, `Quit` (mouse-clickable; they never steal keyboard focus from the table).
+- **Preview panel** — header with contact position and role, then the selected contact's status, warnings, recipient, role, template, attachments, and the rendered Subject + body exactly as it will be sent. For error rows it shows the reason and the raw row.
+- **Status bar** — colored selection, sent, previewed, failed, error and duplicate counts.
+- **Command bar** — always-visible keycaps for every shortcut; press `?` for the full keyboard guide.
 
 ### Keys
 
 | Key | Action |
 | --- | --- |
-| `↑` / `↓` | Move through contacts (updates the preview). |
-| `x` | Toggle selection of the highlighted row (ignored for `sent`, `duplicate`, `error` rows). |
+| `↑` / `↓` or `k` / `j` | Move through contacts (updates the preview). |
+| `Home` / `End`, `PgUp` / `PgDn` | Jump to the first/last contact or move a page. |
+| `Space` / `Enter` / `x` | Toggle selection of the highlighted row (ignored for `sent`, `duplicate`, `error` rows). |
 | `a` | Select all eligible rows (`ready`, `previewed`, `failed`). |
 | `n` | Deselect all. |
 | `d` | **Dry run** the selected rows: confirm → `.eml` files written to `outbox/`. Nothing is sent. |
 | `s` | **Send live** the selected rows: confirm (`y` or click) → throttled live send. |
 | `r` | Reload config, contacts, templates and the sent log from disk (keeps your cursor where possible). |
+| `?` | Open/close the keyboard shortcut guide. |
+| `Ctrl+P` | Open Textual's command palette. |
 | `q` | Quit. |
 
-Inside dialogs: `y` confirms, `Esc` / `n` / `q` cancel (in the live-send dialog focus starts on **Cancel**, so a stray Enter cancels). While a batch is running, keys are ignored; use the **Cancel** button to stop after the current step, then **Close** to dismiss the summary. `Enter` activates the focused button.
+Inside dialogs: `y` confirms, `Esc` / `n` / `q` cancel (in the live-send dialog focus starts on **Cancel**, so a stray Enter cancels). While a batch is running, keys are ignored; use the **Cancel** button to stop after the current step, then **Close** to dismiss the summary. `Enter` activates the focused button; `Esc` / `q` / `?` close the help guide and `Esc` / `q` close info dialogs.
 
 ### Row statuses
 
@@ -416,7 +419,7 @@ Or specify the config file with `uv run coldmail add --config /path/to/config.to
 | `the first non-empty line must be 'Subject: ...'` | Fix the template: its first non-empty line must start with `Subject:`. |
 | A placeholder shows blank + yellow warning | That cell is empty and the template has no fallback → add the value or write `{{company|your company}}`. |
 | Row shows `sent` but nothing arrived | Check spam and the Gmail "Sent" folder. `coldmail check` shows how many addresses are recorded as sent; the per-address details are in `sent_log.jsonl` (delete a `"sent"` line to allow re-sending). |
-| TUI columns or preview look cramped | Make the terminal window wider (≈120×32 or more is comfortable; the layout needs at least ~100 columns). |
+| TUI columns or preview look cramped | Make the terminal window wider (≈120×32 or more is comfortable; the layout needs at least ~100 columns, and the queue scrolls horizontally below ~120). |
 
 ---
 

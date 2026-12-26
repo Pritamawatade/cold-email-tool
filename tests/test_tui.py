@@ -8,7 +8,7 @@ from pathlib import Path
 from textual.widgets import Button, DataTable, RichLog, Static
 
 from coldmail.sentlog import load_entries
-from coldmail.tui import ColdMailApp, ConfirmScreen, InfoScreen, SendingScreen
+from coldmail.tui import ColdMailApp, ConfirmScreen, HelpScreen, InfoScreen, SendingScreen
 
 
 def widget_text(app: ColdMailApp, selector: str) -> str:
@@ -576,6 +576,68 @@ async def test_broken_toml_shows_error_state(project: Path) -> None:
         assert "not valid TOML" in widget_text(app, "#problembar")
         assert "Cannot load configuration" in preview_text(app)
         assert app.is_running
+
+
+async def test_keyboard_navigation_and_select_aliases(project: Path, fake_smtp: dict) -> None:
+    app = ColdMailApp(project / "config.toml")
+    async with app.run_test(size=(140, 40)) as pilot:
+        await pilot.pause()
+        assert app.theme == "coldmail-neon"
+
+        # j / k are alternative navigation keys that still update the preview.
+        await pilot.press("j")
+        await pilot.pause()
+        assert "Rahul Verma" in preview_text(app)
+        await pilot.press("k")
+        await pilot.pause()
+        assert "Priya Sharma" in preview_text(app)
+
+        # Space and Enter toggle the same selection as x.
+        await pilot.press("space")
+        await pilot.pause()
+        assert cell_text(app, 1, "sel") == "·"
+        assert cell_text(app, 2, "sel") == "✓"
+        await pilot.press("space")
+        await pilot.pause()
+        assert cell_text(app, 1, "sel") == "✓"
+        await pilot.press("enter")
+        await pilot.pause()
+        assert cell_text(app, 1, "sel") == "·"
+        assert "1 selected / 2 eligible" in statusbar_text(app)
+
+
+async def test_help_overlay_opens_and_closes_with_keyboard(project: Path, fake_smtp: dict) -> None:
+    app = ColdMailApp(project / "config.toml")
+    async with app.run_test(size=(140, 40)) as pilot:
+        await pilot.pause()
+        await pilot.press("question_mark")
+        await pilot.pause()
+        assert isinstance(app.screen, HelpScreen)
+        assert "KEYBOARD COMMAND DECK" in active_screen_text(app, "#help-text")
+        assert "Dry run selected rows" in active_screen_text(app, "#help-text")
+
+        # q closes the overlay instead of quitting the app; focus returns to the table.
+        await pilot.press("q")
+        await pilot.pause()
+        assert app.is_running
+        assert not isinstance(app.screen, HelpScreen)
+        assert app.focused is app.query_one("#table", DataTable)
+
+        # ? also toggles the overlay closed, and Esc closes it too.
+        await pilot.press("question_mark")
+        await pilot.pause()
+        assert isinstance(app.screen, HelpScreen)
+        await pilot.press("question_mark")
+        await pilot.pause()
+        assert not isinstance(app.screen, HelpScreen)
+
+        await pilot.press("question_mark")
+        await pilot.pause()
+        assert isinstance(app.screen, HelpScreen)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, HelpScreen)
+        assert app.focused is app.query_one("#table", DataTable)
 
 
 async def test_live_send_shortcut_on_empty_selection_notifies(project: Path, fake_smtp: dict) -> None:

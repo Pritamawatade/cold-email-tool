@@ -1,64 +1,216 @@
+/* coldmail — deep-space mission console theme */
+
 Screen {
     layout: vertical;
+    background: #060B16;
+    color: #E6EEF8;
 }
+
+/* ---------------------------------------------------------- header + alerts */
 
 #topbar {
     height: auto;
     padding: 0 1;
-    background: $primary;
-    color: $text;
+    margin: 0 1;
+    background: #081120;
+    color: #E6EEF8;
+    border: round #1B3152;
 }
 
 #problembar {
     height: auto;
     padding: 0 1;
-    background: $warning;
-    color: $text;
+    margin: 0 1;
+    background: #2A2108;
+    color: #FDE68A;
+    border: round #FBBF24;
     text-style: bold;
 }
 
+/* ------------------------------------------------------------- main panels */
+
 #main {
     height: 1fr;
+    padding: 1 1 0 1;
 }
 
 #left {
-    width: 60%;
+    width: 62%;
     height: 1fr;
-    padding-right: 1;
-    border-right: solid $panel;
+    margin-right: 1;
+    background: #0B1324;
+    border: round #1B3152;
 }
+
+#preview-panel {
+    width: 38%;
+    height: 1fr;
+    background: #091120;
+    border: round #1B3152;
+}
+
+#queue-head,
+#preview-head {
+    height: 1;
+    padding: 0 1;
+    background: #0E1B32;
+    color: #E6EEF8;
+    text-style: bold;
+}
+
+/* ---------------------------------------------------------------- data table */
 
 #table {
     height: 1fr;
+    background: #0B1324;
+    color: #E6EEF8;
 }
+
+#table > .datatable--header {
+    background: #0E1B32;
+    color: #7DD3FC;
+    text-style: bold;
+}
+
+#table > .datatable--odd-row {
+    background: #0B1324;
+}
+
+#table > .datatable--even-row {
+    background: #0D182B;
+}
+
+#table > .datatable--hover {
+    background: #12233D;
+}
+
+#table > .datatable--cursor {
+    background: #123A5A;
+    color: #F8FAFC;
+    text-style: bold;
+}
+
+#table:focus > .datatable--cursor {
+    background: #0E4A66;
+    color: #F8FAFC;
+    text-style: bold;
+}
+
+#table:focus > .datatable--header {
+    background: #0E1B32;
+    color: #7DD3FC;
+}
+
+#table:focus {
+    background: #0B1324;
+    background-tint: transparent;
+}
+
+/* ------------------------------------------------------------- action dock */
 
 #actions {
     height: auto;
+    padding: 1 1 0 1;
+    background: #0B1324;
 }
 
 #actions ActionButton {
-    margin: 0 2 0 0;
+    height: 1;
+    min-width: 0;
+    width: auto;
+    padding: 0 1;
+    margin: 0 1 0 0;
+    border: none;
+    background: #12233D;
+    color: #D7E3F4;
+    text-style: bold;
 }
 
+#actions ActionButton:hover {
+    background: #1E3A5F;
+    color: #F8FAFC;
+}
+
+#actions #btn-dry {
+    background: #0E4A66;
+    color: #CFFAFE;
+}
+
+#actions #btn-dry:hover {
+    background: #0E7490;
+    color: #ECFEFF;
+}
+
+#actions #btn-send {
+    background: #9F1239;
+    color: #FFE4E6;
+}
+
+#actions #btn-send:hover {
+    background: #BE123C;
+    color: #FFF1F2;
+}
+
+#actions #btn-reload {
+    background: #12233D;
+    color: #B8CCE6;
+}
+
+#actions #btn-reload:hover {
+    background: #1E3A5F;
+    color: #F8FAFC;
+}
+
+#actions #btn-quit {
+    background: #0F1A2D;
+    color: #8FA6C4;
+}
+
+#actions #btn-quit:hover {
+    background: #1E293B;
+    color: #E6EEF8;
+}
+
+#actions ActionButton:disabled {
+    background: #0D1728;
+    color: #465B78;
+    text-opacity: 0.8;
+}
+
+/* ------------------------------------------------------------- preview pane */
+
 #right {
-    width: 40%;
+    width: 1fr;
     height: 1fr;
     padding: 0 1 1 1;
-    background: $surface;
+    background: #091120;
+    scrollbar-size: 1 1;
+    scrollbar-color: #1D3557;
+    scrollbar-color-hover: #2563EB;
+    scrollbar-color-active: #22D3EE;
+    scrollbar-background: #091120;
 }
 
 #preview {
     height: auto;
     width: 1fr;
+    padding: 0 0 1 0;
+    background: transparent;
+    color: #D7E3F4;
 }
+
+/* ------------------------------------------------------------- status + keys */
 
 #statusbar {
     height: 1;
     padding: 0 1;
-    background: $panel;
-    color: $text-muted;
+    background: #081120;
+    color: #8FA6C4;
 }
 
-Footer {
-    background: $panel;
+#commandbar {
+    height: 1;
+    padding: 0 1;
+    background: #040913;
+    color: #AFC4DF;
 }
