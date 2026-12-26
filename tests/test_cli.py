@@ -270,6 +270,7 @@ def test_location_prompt_supports_presets_custom_and_blank(monkeypatch) -> None:
     assert prompt_location() == ""
     expected_choices = [
         ("Pune", "Pune"),
+        ("Mumbai", "Mumbai"),
         ("Bangalore", "Bangalore"),
         ("Hyderabad", "Hyderabad"),
         ("Noida", "Noida"),

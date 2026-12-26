@@ -150,7 +150,7 @@ def prompt_location() -> str | None:
 
     choices = [
         questionary.Choice(city, value=city)
-        for city in ("Pune", "Bangalore", "Hyderabad", "Noida", "Delhi")
+        for city in ("Pune","Mumbai", "Bangalore", "Hyderabad", "Noida", "Delhi")
     ]
     choices.extend(
         (
