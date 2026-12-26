@@ -36,6 +36,7 @@ PUBLIC_EMAIL_PROVIDERS = frozenset(
     }
 )
 MULTIPART_DOMAIN_SUFFIXES = frozenset({"ac", "co", "com", "edu", "gov", "mil", "net", "org"})
+CUSTOM_LOCATION_CHOICE = "__custom_location__"
 
 STATUS_STYLES = {
     "ready": "bold green",
@@ -143,6 +144,33 @@ def prompt_add_role_and_contact(
     return role, name.strip(), company.strip()
 
 
+def prompt_location() -> str | None:
+    """Select a common city or enter a custom one; None means the prompt was cancelled."""
+    import questionary
+
+    choices = [
+        questionary.Choice(city, value=city)
+        for city in ("Pune", "Bangalore", "Hyderabad", "Noida", "Delhi")
+    ]
+    choices.extend(
+        (
+            questionary.Choice("Custom city...", value=CUSTOM_LOCATION_CHOICE),
+            questionary.Choice("Leave blank (optional)", value=""),
+        )
+    )
+    location = questionary.select(
+        "Location",
+        choices=choices,
+        instruction="(Use arrow keys)",
+    ).ask()
+    if location is None:
+        return None
+    if location == CUSTOM_LOCATION_CHOICE:
+        custom_location = questionary.text("City").ask()
+        return None if custom_location is None else custom_location.strip()
+    return location
+
+
 def cmd_add(
     config_path: Path,
     *,
@@ -183,7 +211,13 @@ def cmd_add(
         if role is None:
             console.print(Text("Selected role is no longer configured.", style="bold red"))
             return 1
-        location = ask("Location (optional)")
+        if input_fn is None:
+            location = prompt_location()
+            if location is None:
+                console.print(Text("\nCancelled; contacts file unchanged.", style="yellow"))
+                return 130
+        else:
+            location = ask("Location (optional)")
 
         while True:
             skills_raw = ask("Skills, up to 3 separated by ';' (optional)")

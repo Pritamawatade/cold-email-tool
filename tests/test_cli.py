@@ -3,7 +3,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from coldmail.cli import infer_contact_details, main, prompt_add_role_and_contact
+from coldmail.cli import infer_contact_details, main, prompt_add_role_and_contact, prompt_location
 from coldmail.config import load_config
 from coldmail.contacts import load_contacts
 from coldmail.service import build_queue
@@ -237,6 +237,62 @@ def test_add_role_and_contact_prompts_pass_choices_and_editable_defaults(
     assert captured_defaults == [("Name", "Suggested Name"), ("Company", "Suggested Co")]
 
 
+def test_location_prompt_supports_presets_custom_and_blank(monkeypatch) -> None:
+    import questionary
+
+    captured_choices: list[list[tuple[str, str]]] = []
+    selected_locations = iter(["Bangalore", "__custom_location__", ""])
+    custom_cities: list[str] = []
+
+    class FakeQuestion:
+        def __init__(self, answer) -> None:
+            self.answer = answer
+
+        def ask(self):
+            return self.answer
+
+    def fake_select(message, *, choices, instruction):
+        assert message == "Location"
+        assert instruction == "(Use arrow keys)"
+        captured_choices.append([(choice.title, choice.value) for choice in choices])
+        return FakeQuestion(next(selected_locations))
+
+    def fake_text(message):
+        assert message == "City"
+        custom_cities.append(message)
+        return FakeQuestion(" Nashik ")
+
+    monkeypatch.setattr(questionary, "select", fake_select)
+    monkeypatch.setattr(questionary, "text", fake_text)
+
+    assert prompt_location() == "Bangalore"
+    assert prompt_location() == "Nashik"
+    assert prompt_location() == ""
+    expected_choices = [
+        ("Pune", "Pune"),
+        ("Bangalore", "Bangalore"),
+        ("Hyderabad", "Hyderabad"),
+        ("Noida", "Noida"),
+        ("Delhi", "Delhi"),
+        ("Custom city...", "__custom_location__"),
+        ("Leave blank (optional)", ""),
+    ]
+    assert captured_choices == [expected_choices] * 3
+    assert custom_cities == ["City"]
+
+
+def test_location_prompt_cancel_returns_none(monkeypatch) -> None:
+    import questionary
+
+    class FakeQuestion:
+        def ask(self):
+            return None
+
+    monkeypatch.setattr(questionary, "select", lambda *_args, **_kwargs: FakeQuestion())
+
+    assert prompt_location() is None
+
+
 def test_add_interactively_validates_and_saves_contact(project: Path, capsys, monkeypatch) -> None:
     import questionary
 
@@ -244,7 +300,6 @@ def test_add_interactively_validates_and_saves_contact(project: Path, capsys, mo
         [
             "not-an-email",
             "new@example.com",
-            "Pune",
             "React; TypeScript; Next.js; extra",
             "React; TypeScript",
         ]
@@ -259,6 +314,11 @@ def test_add_interactively_validates_and_saves_contact(project: Path, capsys, mo
             return self.answer
 
     monkeypatch.setattr(questionary, "text", lambda _message: FakeQuestion(next(answers)))
+    monkeypatch.setattr(
+        questionary,
+        "select",
+        lambda _message, *, choices, instruction: FakeQuestion("Pune"),
+    )
     monkeypatch.setattr(questionary, "confirm", lambda _message, default: FakeQuestion(True))
 
     def select_role_and_edit_contact(roles, name, company):
