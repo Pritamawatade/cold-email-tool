@@ -6,6 +6,7 @@ from pathlib import Path
 from coldmail.cli import infer_contact_details, main, prompt_add_role_and_contact
 from coldmail.config import load_config
 from coldmail.contacts import load_contacts
+from coldmail.service import build_queue
 from coldmail.sentlog import append_entry
 from tests.conftest import ROOT
 
@@ -72,6 +73,7 @@ def test_check_example_project_passes_with_no_problems(tmp_path: Path, capsys, m
     (tmp_path / "resumes").mkdir()
     for name in (
         "pritam_awatade_software_engineer.pdf",
+        "pritam_awatade_java_developer.pdf",
         "pritam_awatade_software_tester.pdf",
         "pritam_awatade_automation_engineer.pdf",
         "pritam_awatade_dotNet_developer.pdf",
@@ -93,6 +95,15 @@ def test_check_example_project_passes_with_no_problems(tmp_path: Path, capsys, m
     assert "sre" in out
     assert "dotnet" in out
     assert "network" in out
+    assert "java" in out
+
+    config = load_config(tmp_path / "config.toml")
+    java_contact = next(
+        contact for contact in build_queue(config).contacts if contact.email == "dev@startup.example"
+    )
+    assert java_contact.role_key == "java"
+    assert java_contact.rendered is not None
+    assert java_contact.rendered.attachments == (tmp_path / "resumes" / "pritam_awatade_java_developer.pdf",)
 
 
 def test_preview_by_index_and_email(project: Path, capsys) -> None:

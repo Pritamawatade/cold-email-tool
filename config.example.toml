@@ -37,7 +37,8 @@ dry_run = true                     # true = live sending is locked (safety). Set
 # template and keeps its own resume and default skills (paths are relative to
 # this config file).
 #
-# Software engineer resume: MERN, AI, Python, Java/general software roles
+# Software engineer resume: MERN, AI, Python and general software roles
+# Java resume:             Java developer roles
 # Tester resume:            SAP, Worksoft Certify, QA/manual testing roles
 # Automation resume:        Selenium, Playwright, SDET/test automation roles
 # SRE resume:               site reliability, DevOps, production support roles
@@ -82,7 +83,15 @@ aliases = [
   "frontend developer", "front-end developer", "front end developer",
   "frontend dev", "front-end dev", "front end dev",
   "web developer", "web dev",
-  "java", "java developer", "application developer", "programmer",
+  "application developer", "programmer",
+]
+
+[roles.java]
+template = "templates/mern.txt"
+resumes = ["resumes/pritam_awatade_java_developer.pdf"]
+default_skills = ["Java", "Spring Boot", "REST APIs"]
+aliases = [
+  "java developer", "java engineer", "java software developer",
 ]
 
 [roles.tester]

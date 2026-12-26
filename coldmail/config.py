@@ -22,6 +22,7 @@ DEFAULT_ROLE_SKILLS = {
     "ai": ("Python", "RAG", "PyTorch"),
     "python": ("Python", "FastAPI", "REST APIs"),
     "software": ("TypeScript", "React", "Node.js"),
+    "java": ("Java", "Spring Boot", "REST APIs"),
     "tester": ("Worksoft Certify", "SAP ECC/Fiori", "CTM"),
     "automation": ("Playwright", "TypeScript", "Selenium"),
     "sre": ("Linux", "Prometheus/Grafana", "Kubernetes"),

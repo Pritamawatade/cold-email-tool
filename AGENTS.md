@@ -98,6 +98,7 @@ load_config(config.toml)
   | Role key | Resume |
   | --- | --- |
   | `mern`, `ai`, `python`, `software` | `resumes/pritam_awatade_software_engineer.pdf` |
+  | `java` | `resumes/pritam_awatade_java_developer.pdf` |
   | `tester` | `resumes/pritam_awatade_software_tester.pdf` |
   | `automation` | `resumes/pritam_awatade_automation_engineer.pdf` |
   | `sre` | `resumes/pritam_awatade_SRE.pdf` |

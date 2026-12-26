@@ -13,7 +13,7 @@ It is free, runs entirely on your machine, uses only the Python standard library
 - **Contacts from CSV or TSV** — `email` and the `role` header are required; `name`, `company`, `location` and any extra columns are available in templates. A blank role defaults to the software-engineering role when configured.
 - **One shared email template** — all configured roles use the same plain-text template; role-specific default skills and resumes remain mapped separately.
 - **Per-contact skills** — enter up to three technologies in the optional `skills` CSV column, separated by semicolons. When blank, coldmail uses that role's configured defaults.
-- **Right resume per role** — the software engineer resume for MERN/AI/Python/Java roles, the tester resume for SAP/Worksoft Certify, the automation resume for Selenium/Playwright, plus SRE, .NET and network resumes. All mapped in the config, with an optional per-row `resume` override (single file or several separated by `;`).
+- **Right resume per role** — the software engineer resume for MERN/AI/Python/general software roles, the Java developer resume for Java roles, the tester resume for SAP/Worksoft Certify, the automation resume for Selenium/Playwright, plus SRE, .NET and network resumes. All mapped in the config, with an optional per-row `resume` override (single file or several separated by `;`).
 - **Preview everything first** — a two-pane TUI: contact queue on the left, fully rendered email (To, Subject, body, attachments) on the right.
 - **Dry run** — writes the exact messages that would be sent as `.eml` files in `outbox/`, touching neither SMTP nor the sent log. Open them in any mail client to check.
 - **Safe live sending**
@@ -139,7 +139,8 @@ The example config maps the resume files in `resumes/` to role families, so the 
 
 | Role keys / aliases | Template | Resume |
 | --- | --- | --- |
-| `mern`, `ai`, `python`, `software` — MERN, full stack, React, Node, AI/ML, GenAI, Python, backend, Java, developer, SDE | `mern.txt` | `pritam_awatade_software_engineer.pdf` |
+| `mern`, `ai`, `python`, `software` — MERN, full stack, React, Node, AI/ML, GenAI, Python, backend, general developer, SDE | `mern.txt` | `pritam_awatade_software_engineer.pdf` |
+| `java` — Java, Java Developer, Java Engineer | `mern.txt` | `pritam_awatade_java_developer.pdf` |
 | `tester` — SAP, SAP Tester, Worksoft, Worksoft Certify, QA, manual/functional testing | `mern.txt` | `pritam_awatade_software_tester.pdf` |
 | `automation` — Selenium, Playwright, test automation, QA automation, SDET | `mern.txt` | `pritam_awatade_automation_engineer.pdf` |
 | `sre` — SRE, site reliability engineer, DevOps, production support, observability | `mern.txt` | `pritam_awatade_SRE.pdf` |
@@ -253,7 +254,7 @@ resumes = ["resumes/pritam_awatade_software_tester.pdf"]
 aliases = ["sap", "worksoft certify", "qa"]
 ```
 
-The full set of nine role blocks (software, tester, automation, SRE, .NET, network, MERN, AI, Python) lives in `config.example.toml`.
+The full set of ten role blocks (software, Java, tester, automation, SRE, .NET, network, MERN, AI, Python) lives in `config.example.toml`.
 
 | Key | Default | Notes |
 | --- | --- | --- |
@@ -409,7 +410,7 @@ Or specify the config file with `uv run coldmail add --config /path/to/config.to
 | `SMTP password is missing` | `export COLDMAIL_SMTP_PASSWORD="..."` or set `[smtp] password` in `config.toml`. |
 | `Could not connect to host:port` | Check network/VPN/firewall and `host`/`port`/`security`. Gmail: `smtp.gmail.com`, `465`, `ssl`. |
 | `role 'X' is unknown` / `unknown role 'X'` | Add a matching `[roles.<key>]` or an alias in `config.toml`. |
-| `resume file not found: ...` | Put the file there or fix the path (relative to the config's folder) / the row's `resume` override. The example config expects `resumes/pritam_awatade_software_engineer.pdf`, `..._software_tester.pdf`, `..._automation_engineer.pdf`, `..._dotNet_developer.pdf`, `..._network_engineer.pdf` and `..._SRE.pdf`. |
+| `resume file not found: ...` | Put the file there or fix the path (relative to the config's folder) / the row's `resume` override. The example config expects `resumes/pritam_awatade_software_engineer.pdf`, `resumes/pritam_awatade_java_developer.pdf`, `..._software_tester.pdf`, `..._automation_engineer.pdf`, `..._dotNet_developer.pdf`, `..._network_engineer.pdf` and `..._SRE.pdf`. |
 | `template uses {{job_link}} but no value is available` | Add the column to the contacts file, set the value in `[sender]`, or use a fallback: `{{job_link|https://...}}`. |
 | `attachments total ... over the 25 MB limit` | The resume (or all files together) is too large. Use a smaller PDF, or attach a link instead. |
 | `the first non-empty line must be 'Subject: ...'` | Fix the template: its first non-empty line must start with `Subject:`. |

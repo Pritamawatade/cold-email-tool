@@ -15,6 +15,7 @@ def test_example_config_is_valid_and_free_of_problems(tmp_path: Path, monkeypatc
     (tmp_path / "resumes").mkdir()
     for name in (
         "pritam_awatade_software_engineer.pdf",
+        "pritam_awatade_java_developer.pdf",
         "pritam_awatade_software_tester.pdf",
         "pritam_awatade_automation_engineer.pdf",
         "pritam_awatade_dotNet_developer.pdf",
@@ -32,6 +33,7 @@ def test_example_config_is_valid_and_free_of_problems(tmp_path: Path, monkeypatc
         "ai",
         "python",
         "software",
+        "java",
         "tester",
         "automation",
         "sre",
@@ -43,6 +45,7 @@ def test_example_config_is_valid_and_free_of_problems(tmp_path: Path, monkeypatc
         "ai": "pritam_awatade_software_engineer.pdf",
         "python": "pritam_awatade_software_engineer.pdf",
         "software": "pritam_awatade_software_engineer.pdf",
+        "java": "pritam_awatade_java_developer.pdf",
         "tester": "pritam_awatade_software_tester.pdf",
         "automation": "pritam_awatade_automation_engineer.pdf",
         "sre": "pritam_awatade_SRE.pdf",
@@ -65,7 +68,9 @@ def test_example_config_is_valid_and_free_of_problems(tmp_path: Path, monkeypatc
     assert config.role_for("Site Reliability Engineer").key == "sre"
     assert config.role_for(".NET Developer").key == "dotnet"
     assert config.role_for("Network Engineer").key == "network"
-    assert config.role_for("Java Developer").key == "software"
+    assert config.role_for("Java Developer").key == "java"
+    assert config.role_for("Java Engineer").key == "java"
+    assert config.roles["java"].default_skills == ("Java", "Spring Boot", "REST APIs")
     assert config.role_for("").key == "software"
     for title in (
         "Frontend Developer",
